@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { BoomerangGame } from "./BoomerangGame";
+import { BoomerangGameV2 } from "./BoomerangGameV2";
 
 export const metadata: Metadata = {
-  description: "拖住、瞄準、放手。去程回程都算分，接住再丟。",
+  description:
+    "五關單機荒野巡迴。拖曳丟鏢，去程誘騙、回程解題，進度只存在這台裝置。",
 };
 
 export default function Home() {
-  return <BoomerangGame />;
+  return <BoomerangGameV2 />;
 }

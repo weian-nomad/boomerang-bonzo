@@ -5,8 +5,9 @@
 - Project id: `boomerang-bonzo`
 - Lifecycle: prototype
 - Owner/context: Nomad Sustaintech side-project experiment
-- Build a polished, mobile-first, one-finger arcade game with a complete 60-second play loop.
-- Keep the treatment obviously fictional and playful. Kangaroos bounce away with stars and return; no blood, pain, or realistic injury.
+- Build a polished, mobile-first, one-finger arcade game with a complete five-level campaign.
+- Keep V2 fully single-player. Campaign progress stays on the device, and the game must reopen offline after its first complete load.
+- Keep the treatment obviously fictional and playful. Cartoon animals bounce away with stars and return; no blood, pain, or realistic injury.
 
 ## Source Of Truth
 
@@ -27,6 +28,7 @@
 
 - Do not add real animal distress audio, blood, wounds, guns, or realistic violence.
 - Do not add paid mechanics, dark patterns, ad tracking, or external data collection without explicit approval.
+- Do not add Bluetooth, same-Wi-Fi play, multiplayer, accounts, cloud sync, or network-dependent gameplay.
 - Keep hosted configuration secret-free. Runtime credentials, if ever introduced, stay outside Git.
 - Public deployment must follow the Sites version and deployment flow.
 
@@ -61,4 +63,4 @@
 
 - Keep changes inside this embedded repo except for the narrow organization registry row.
 - Never blanket-stage the company workspace.
-- Definition of done: mobile interaction works, build and tests pass, visible copy is audited, metadata is game-specific, and a saved Sites version is deployed.
+- Definition of done: all five levels work with one finger, device-local progress and offline reopening are validated, build and tests pass, visible copy is audited, metadata is game-specific, and a saved Sites version is deployed.

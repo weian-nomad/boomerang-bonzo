@@ -34,11 +34,15 @@ test("server-renders the finished game shell", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>鏢袋啦！迴力鏢打袋鼠<\/title>/);
-  assert.match(html, /開始亂丟/);
-  assert.match(html, /一支鏢，去程回程都算分/);
+  assert.match(html, /<title>鏢袋啦！五關荒野巡迴<\/title>/);
+  assert.match(html, /單機五關・本機存檔/);
+  assert.match(html, /袋鼠、袋熊、矮袋鼠/);
+  assert.match(html, /首次載入後可離線/);
   assert.match(html, /data-testid="game-shell"/);
-  assert.match(html, /data-testid="start-game"/);
+  assert.match(html, /data-testid="level-grid"/);
+  for (let level = 1; level <= 5; level += 1) {
+    assert.match(html, new RegExp(`data-testid="level-${level}"`));
+  }
   assert.doesNotMatch(html, /codex-preview|development preview/i);
   assert.doesNotMatch(html, /react-loading-skeleton/);
 });
@@ -50,7 +54,7 @@ test("removes the disposable starter and ships game-specific metadata", async ()
     readFile(new URL("../package.json", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /<BoomerangGame \/>/);
+  assert.match(page, /<BoomerangGameV2 \/>/);
   assert.match(layout, /lang="zh-Hant-TW"/);
   assert.match(layout, /\/og\.png/);
   assert.doesNotMatch(page, /_sites-preview|SkeletonPreview/);

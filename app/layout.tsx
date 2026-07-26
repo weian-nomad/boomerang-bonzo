@@ -26,10 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: base,
     title: {
-      default: "鏢袋啦！迴力鏢打袋鼠",
+      default: "鏢袋啦！五關荒野巡迴",
       template: "%s｜鏢袋啦！",
     },
-    description: "拖住、瞄準、放手。去程回程都算分，接住再丟。",
+    description:
+      "五關單機荒野巡迴。拖曳丟鏢，去程誘騙、回程解題，進度只存在這台裝置。",
     applicationName: "鏢袋啦！",
     icons: {
       icon: "/favicon.svg",
@@ -38,21 +39,21 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: "zh_TW",
-      title: "鏢袋啦！迴力鏢打袋鼠",
-      description: "一支鏢，兩次命中。60 秒能有多廢？",
+      title: "鏢袋啦！五關荒野巡迴",
+      description: "五關、五種囂張動物。一支鏢去回都算。",
       images: [
         {
           url: socialImage,
           width: 1200,
           height: 630,
-          alt: "鏢袋啦！迴力鏢打袋鼠遊戲封面",
+          alt: "鏢袋啦！五關單機荒野巡迴遊戲封面",
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: "鏢袋啦！迴力鏢打袋鼠",
-      description: "一支鏢，兩次命中。60 秒能有多廢？",
+      title: "鏢袋啦！五關荒野巡迴",
+      description: "五關、五種囂張動物。一支鏢去回都算。",
       images: [socialImage],
     },
   };
