@@ -27,17 +27,10 @@ struct GameSettingsView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    SunsetGlassPanel {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("遊戲設定")
-                                .font(.system(size: 31, weight: .black, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.paper)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("讓荒謬留下。把不舒服的部分拿掉。")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        }
-                    }
+                    ArcadePageHeader(
+                        title: "遊戲設定",
+                        subtitle: "讓荒謬留下。把不舒服的部分拿掉。"
+                    )
 
                     SunsetGlassPanel {
                         VStack(spacing: 4) {

@@ -30,9 +30,9 @@ struct GameHUDSnapshot: Equatable {
     var remaining = 0
     var goalCount = 0
     var goal = 1
+    var catcherX: CGFloat = 0
     var comboMultiplier = 1.0
     var fever = 0.0
-    var hint = "往上拖，放手丟"
     var isUrgent = false
     var souvenirFound = false
     var frenzyReady = false
@@ -71,9 +71,13 @@ final class BonzoGameScene: SKScene {
     private let aimGuide = SKShapeNode()
     private let boomerang = SKShapeNode()
     private let catchRing = SKShapeNode(circleOfRadius: 42)
-    private let catchLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let catchDirectionArrow = SKShapeNode()
     private let catcherNode = SKNode()
     private let visibilityOverlay = SKSpriteNode()
+    private let toastContainer = SKNode()
+    private let toastBackground = SKShapeNode()
+    private let toastLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let bankPopLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
 
     private var mode: BoomerangMode = .ready
     private var critters: [CritterNode] = []
@@ -140,6 +144,10 @@ final class BonzoGameScene: SKScene {
     private var lastHUDUpdate: TimeInterval = -1
     private var lastTelegraphBeat = -1
     private var nextTrailParticleAt: TimeInterval = 0
+    private var toastExpiresAt: TimeInterval = 0
+    private var toastPriority = 0
+    private var toastText = ""
+    private var activeMicroPops = 0
 
     init(
         size: CGSize,
@@ -293,12 +301,32 @@ final class BonzoGameScene: SKScene {
         catchRing.isHidden = true
         worldNode.addChild(catchRing)
 
-        catchLabel.text = "滑動 Bonzo 接鏢"
-        catchLabel.fontSize = 13
-        catchLabel.fontColor = UIColor(hex: "#FFF9EF")
-        catchLabel.zPosition = 41
-        catchLabel.isHidden = true
-        worldNode.addChild(catchLabel)
+        let arrowPath = CGMutablePath()
+        arrowPath.move(to: CGPoint(x: 0, y: 9))
+        arrowPath.addLine(to: CGPoint(x: 14, y: 0))
+        arrowPath.addLine(to: CGPoint(x: 0, y: -9))
+        catchDirectionArrow.path = arrowPath
+        catchDirectionArrow.fillColor = UIColor(hex: "#FFE09A")
+        catchDirectionArrow.strokeColor = .clear
+        catchDirectionArrow.zPosition = 41
+        catchDirectionArrow.isHidden = true
+        worldNode.addChild(catchDirectionArrow)
+
+        toastContainer.zPosition = 60
+        toastContainer.alpha = 0
+        toastBackground.fillColor = UIColor(hex: "#1D1626").withAlphaComponent(0.88)
+        toastBackground.strokeColor = UIColor.white.withAlphaComponent(0.14)
+        toastBackground.lineWidth = 1
+        toastLabel.fontColor = UIColor(hex: "#FFF6E0")
+        toastLabel.verticalAlignmentMode = .center
+        toastContainer.addChild(toastBackground)
+        toastContainer.addChild(toastLabel)
+        worldNode.addChild(toastContainer)
+
+        bankPopLabel.fontSize = 17
+        bankPopLabel.zPosition = 46
+        bankPopLabel.alpha = 0
+        worldNode.addChild(bankPopLabel)
         rebuildBackground()
     }
 
@@ -383,10 +411,6 @@ final class BonzoGameScene: SKScene {
     private func updateCatcherPresentation() {
         catcherNode.position = catchController.catcherPosition
         catchRing.position = catchController.catcherPosition
-        catchLabel.position = CGPoint(
-            x: catchController.catcherPosition.x,
-            y: catchController.catcherPosition.y - 52
-        )
     }
 
     private func rebuildBackground() {
@@ -556,6 +580,12 @@ final class BonzoGameScene: SKScene {
             frenzyController = FrenzyController(charge: 100)
         }
         spawnInitialCritters()
+        switch run.kind {
+        case .campaign, .stunt:
+            showToast(level.mechanic, duration: 1.0)
+        default:
+            break
+        }
         publishHUD(force: true)
     }
 
@@ -869,11 +899,7 @@ final class BonzoGameScene: SKScene {
             }
         }
         if !challenge.actors.isEmpty {
-            floatLabel(
-                challenge.title,
-                at: CGPoint(x: size.width * 0.5, y: size.height * 0.69),
-                color: "#FFE09A"
-            )
+            showToast(challenge.title, color: "#FFE09A", duration: 1.6)
         }
     }
 
@@ -998,17 +1024,14 @@ final class BonzoGameScene: SKScene {
         }
 
         if frenzyController.tick(frameDelta, isFlying: mode == .flying) {
-            floatLabel(
-                "狂鏢收工",
-                at: CGPoint(x: size.width * 0.5, y: size.height * 0.72),
-                color: "#FFF0C9"
-            )
+            showToast("狂鏢收工", color: "#FFF0C9")
         }
         updateRunPhase()
         updateModifierPresentation()
         updateSpawning()
         updateCritters(delta: motionDelta)
         updateBoomerang(delta: motionDelta)
+        updateToast()
 
         if let endingStarted,
            (mode == .ready && clock - endingStarted >= 0.95)
@@ -1466,10 +1489,11 @@ final class BonzoGameScene: SKScene {
                 critters.forEach { $0.removeFromParent() }
                 critters.removeAll()
                 spawnRodeoWave(force: true)
-                floatLabel(
+                showToast(
                     "Rodeo 第 \(rodeoWave + 1) 波",
-                    at: CGPoint(x: size.width * 0.5, y: size.height * 0.7),
-                    color: "#FFE09A"
+                    priority: 1,
+                    color: "#FFE09A",
+                    duration: 1.4
                 )
             }
         } else if activeModifiers.contains(.relayWaves) {
@@ -1496,11 +1520,7 @@ final class BonzoGameScene: SKScene {
             mechanismCommittedProgress.removeAll()
             if template.isBoss || template.archetype == .confidenceBoss {
                 spawnBossChallenge(for: template)
-                floatLabel(
-                    "54 模板・\(template.name)",
-                    at: CGPoint(x: size.width * 0.5, y: size.height * 0.64),
-                    color: "#FFF0B0"
-                )
+                showToast("54 模板・\(template.name)", color: "#FFF0B0")
                 return
             }
 
@@ -1546,9 +1566,8 @@ final class BonzoGameScene: SKScene {
                 )
             }
             addModifierActors(for: template)
-            floatLabel(
+            showToast(
                 "54 模板・\(template.id) \(template.name)",
-                at: CGPoint(x: size.width * 0.5, y: size.height * 0.64),
                 color: "#FFF0B0"
             )
             return
@@ -1599,10 +1618,11 @@ final class BonzoGameScene: SKScene {
             frenzyController = FrenzyController(charge: 100)
         }
         spawnBossChallenge(for: definition)
-        floatLabel(
+        showToast(
             "\(bossRushIndex + 1)／9・\(definition.name)",
-            at: CGPoint(x: size.width * 0.5, y: size.height * 0.72),
-            color: "#FFE09A"
+            priority: 1,
+            color: "#FFE09A",
+            duration: 1.4
         )
     }
 
@@ -1644,7 +1664,7 @@ final class BonzoGameScene: SKScene {
             }
 
             let secondsRemaining = flightDuration * (1 - progress)
-            if secondsRemaining <= 0.55 {
+            if pass == .returning, secondsRemaining <= 0.55 {
                 let previewProgress = CGFloat(
                     1 - secondsRemaining / 0.55
                 )
@@ -1662,10 +1682,7 @@ final class BonzoGameScene: SKScene {
                 updateCatcherPresentation()
                 catchRing.isHidden = false
                 catchRing.setScale(max(0.76, 1.32 - previewProgress * 0.56))
-                catchLabel.text = bossCatchPending
-                    ? "滑去接住回敬"
-                    : "滑動 Bonzo 接鏢"
-                catchLabel.isHidden = false
+                updateCatchDirectionArrow()
             }
 
             if progress >= 1 {
@@ -1861,11 +1878,7 @@ final class BonzoGameScene: SKScene {
             armorBreaksRemaining -= 1
             critter.hitPoints = max(1, critter.hitPoints - 1)
             critter.popCompetitionGear(reduceMotion: settings.reduceMotion)
-            floatLabel(
-                "Ironbark 破甲",
-                at: critter.position,
-                color: "#D9F0FF"
-            )
+            microPop("破甲", at: critter.position, color: "#D9F0FF")
         }
         let wasEffective: Bool
 
@@ -1876,15 +1889,11 @@ final class BonzoGameScene: SKScene {
              .openJawCounter:
             if critter.hitPoints > 1 {
                 if pass == .outbound {
-                    partialHit(
-                        critter,
-                        label: critter.archetype.firstPassLabel
-                    )
+                    partialHit(critter)
                     wasEffective = true
                 } else {
-                    floatLabel(
+                    showToast(
                         critter.archetype.outboundHint,
-                        at: critter.position,
                         color: "#FFD0B0"
                     )
                     wasEffective = false
@@ -1900,14 +1909,14 @@ final class BonzoGameScene: SKScene {
                 if critter.behavior == .flex {
                     primeMuscleWeakBack(critter)
                 } else {
-                    partialHit(critter, label: "笑場露餡")
+                    partialHit(critter)
                 }
                 wasEffective = true
             } else if pass == .returning, critter.isPrimed, critter.primedThrow == throwID {
                 resolve(critter, pass: pass)
                 wasEffective = true
             } else {
-                floatLabel("正面全是肌肉", at: critter.position, color: "#FFD0B0")
+                showToast("正面全是肌肉", color: "#FFD0B0")
                 wasEffective = false
             }
         case .spinRecovery:
@@ -1919,11 +1928,7 @@ final class BonzoGameScene: SKScene {
                 }
                 wasEffective = true
             } else {
-                floatLabel(
-                    "等牠停下再收工",
-                    at: critter.position,
-                    color: "#FFD0B0"
-                )
+                showToast("等牠停下再收工", color: "#FFD0B0")
                 wasEffective = false
             }
         case .packLeaderFeint, .laneCharge:
@@ -1931,11 +1936,7 @@ final class BonzoGameScene: SKScene {
                 resolve(critter, pass: pass)
                 wasEffective = true
             } else {
-                floatLabel(
-                    "回程才算",
-                    at: critter.position,
-                    color: "#FFD0B0"
-                )
+                showToast("回程才算", color: "#FFD0B0")
                 wasEffective = false
             }
         case .confidenceBoss:
@@ -1987,9 +1988,9 @@ final class BonzoGameScene: SKScene {
         let expected = mechanismCommittedProgress[sequence, default: 0]
             + pendingCount
         guard order == expected else {
-            floatLabel(
+            showToast(
                 "順序不對・先找 \(expected + 1)",
-                at: critter.position,
+                priority: 1,
                 color: "#FFD0B0"
             )
             return false
@@ -2003,10 +2004,8 @@ final class BonzoGameScene: SKScene {
         if order == 0,
            sequence == .singleBank || sequence == .fruitBank {
             bankArmedThisThrow = true
-            floatLabel(
-                sequence == .fruitBank
-                    ? "果實反彈點啟動"
-                    : "鐵皮反彈",
+            microPop(
+                sequence == .fruitBank ? "果實反彈" : "鐵皮反彈",
                 at: critter.position,
                 color: "#FFE09A"
             )
@@ -2026,28 +2025,22 @@ final class BonzoGameScene: SKScene {
         critter.primedThrow = throwID
         meaningfulHits += 1
         critter.showPrimed(highContrast: settings.highContrastWeakpoints)
-        floatLabel(
-            "正面擋住，背後空了",
-            at: critter.position,
-            color: "#FFE39A"
-        )
     }
 
-    private func partialHit(_ critter: CritterNode, label: String) {
+    private func partialHit(_ critter: CritterNode) {
         registerScoringTarget(critter)
         critter.hitPoints = max(1, critter.hitPoints - 1)
         critter.isPrimed = true
         critter.primedThrow = throwID
         meaningfulHits += 1
         critter.showPrimed(highContrast: settings.highContrastWeakpoints)
-        floatLabel("\(label)・暫存", at: critter.position, color: "#FFE39A")
     }
 
     private func persistentHit(_ critter: CritterNode, label: String) {
         registerScoringTarget(critter)
         critter.hitPoints = max(1, critter.hitPoints - 1)
         meaningfulHits += 1
-        floatLabel("\(label)・暫存", at: critter.position, color: "#FFE39A")
+        microPop(label, at: critter.position)
     }
 
     private func resolve(
@@ -2061,11 +2054,6 @@ final class BonzoGameScene: SKScene {
         if contributesGoal, critter.archetype != .confidenceBoss {
             pendingGoalCount += 1
         }
-        floatLabel(
-            pass == .returning ? "回程命中・待接" : "競技靶命中・待接",
-            at: critter.position,
-            color: pass == .returning ? "#FFE08A" : "#FFF2CA"
-        )
         if critter.role == .mechanism {
             critter.mechanismHitAnimation(reduceMotion: settings.reduceMotion)
         }
@@ -2076,11 +2064,7 @@ final class BonzoGameScene: SKScene {
         pass: BoomerangPass
     ) -> Bool {
         guard bossPrerequisitesRemaining == 0 else {
-            floatLabel(
-                "先解章節機關",
-                at: boss.position,
-                color: "#FFE1B3"
-            )
+            showToast("先解章節機關", color: "#FFE1B3")
             return false
         }
         if boss.hitPoints >= 4 {
@@ -2090,7 +2074,6 @@ final class BonzoGameScene: SKScene {
                 boss.primedThrow = throwID
                 meaningfulHits += 1
                 boss.showPrimed(highContrast: settings.highContrastWeakpoints)
-                floatLabel("背後空了", at: boss.position, color: "#FFE09A")
                 return true
             } else if boss.isPrimed, boss.primedThrow == throwID {
                 registerScoringTarget(boss)
@@ -2102,7 +2085,7 @@ final class BonzoGameScene: SKScene {
                 registerScoringTarget(boss)
                 bossCatchPending = true
                 meaningfulHits += 1
-                floatLabel("牠回敬一球", at: boss.position, color: "#FFC69F")
+                showToast("牠回敬一球，滑過去接", priority: 1, color: "#FFC69F")
                 return true
             }
         } else if goldenCatch {
@@ -2112,7 +2095,7 @@ final class BonzoGameScene: SKScene {
                 boss.primedThrow = throwID
                 meaningfulHits += 1
                 boss.showPrimed(highContrast: settings.highContrastWeakpoints)
-                floatLabel("最後姿勢打開", at: boss.position, color: "#FFF09B")
+                showToast("最後姿勢打開", color: "#FFF09B")
                 return true
             } else if boss.isPrimed, boss.primedThrow == throwID {
                 registerScoringTarget(boss)
@@ -2121,7 +2104,7 @@ final class BonzoGameScene: SKScene {
                 return true
             }
         } else {
-            floatLabel("先接住一支鏢", at: boss.position, color: "#FFE1B3")
+            showToast("先接住一支鏢充能", color: "#FFE1B3")
         }
         return false
     }
@@ -2142,7 +2125,11 @@ final class BonzoGameScene: SKScene {
         meaningfulHits += 1
         boss.updateConfidence()
         boss.popCompetitionGear(reduceMotion: settings.reduceMotion)
-        floatLabel(label, at: CGPoint(x: boss.position.x, y: boss.position.y + 115), color: "#FFE08A")
+        microPop(
+            label,
+            at: CGPoint(x: boss.position.x, y: boss.position.y + 100),
+            color: "#FFE08A"
+        )
         if boss.hitPoints <= 0 {
             clearPending = true
         }
@@ -2155,7 +2142,7 @@ final class BonzoGameScene: SKScene {
     func activateFrenzy() {
         guard frenzyController.activate() else { return }
         nextSpawnAt = clock + 0.1
-        floatLabel("狂鏢手動啟動！", at: CGPoint(x: size.width * 0.5, y: size.height * 0.7), color: "#FFD46F")
+        showToast("狂鏢啟動！", color: "#FFD46F")
         feedback.play(.frenzy, impact: .heavy)
         for _ in 0..<(settings.reduceMotion ? 8 : 28) {
             let particle = SKShapeNode(circleOfRadius: CGFloat.random(in: 2...6))
@@ -2218,7 +2205,7 @@ final class BonzoGameScene: SKScene {
         meaningfulHits = 0
         aimGuide.isHidden = true
         catchRing.isHidden = true
-        catchLabel.isHidden = true
+        catchDirectionArrow.isHidden = true
         feedback.haptic(.light)
     }
 
@@ -2232,7 +2219,7 @@ final class BonzoGameScene: SKScene {
         currentFlightProgress = 0
         boomerang.position = catchController.catcherPosition
         catchRing.isHidden = true
-        catchLabel.isHidden = true
+        catchDirectionArrow.isHidden = true
         let perfect = outcome == .perfect
 
         guard outcome != .missed else {
@@ -2251,14 +2238,7 @@ final class BonzoGameScene: SKScene {
             goldenCatch = true
             boomerang.strokeColor = UIColor(hex: "#FFD45F")
             boomerang.glowWidth = 8
-            floatLabel(
-                "金色接鏢充能",
-                at: CGPoint(
-                    x: catchController.catcherPosition.x,
-                    y: catchController.catcherPosition.y + 80
-                ),
-                color: "#FFF09B"
-            )
+            showToast("金色接鏢充能", color: "#FFF09B")
         }
 
         let settlement = throwLedger.commitCaughtThrow()
@@ -2279,7 +2259,7 @@ final class BonzoGameScene: SKScene {
             let frenzyExtension = frenzyController.handlePerfectCatch()
             if frenzyExtension > 0,
                activeModifiers.contains(.perfectCatchExtension) {
-                floatLabel(
+                microPop(
                     "狂鏢 +0.5 秒",
                     at: catchController.catcherPosition,
                     color: "#FFF09B"
@@ -2307,21 +2287,16 @@ final class BonzoGameScene: SKScene {
             }
         }
 
-        if perfect, collectedSouvenirs.count >= 3 {
-            floatLabel(
-                "PERFECT・金屬叮！",
-                at: catchController.catcherPosition,
-                color: "#FFF09B"
-            )
-            feedback.play(.souvenir, impact: .rigid)
-        } else {
-            floatLabel(
+        if settlement.committedPoints > 0 {
+            bankPop(
                 perfect
-                    ? "PERFECT・入帳 \(settlement.committedPoints)"
-                    : "接住・入帳 \(settlement.committedPoints)",
-                at: catchController.catcherPosition,
+                    ? "PERFECT +\(settlement.committedPoints)"
+                    : "+\(settlement.committedPoints)",
                 color: perfect ? "#FFE39A" : "#FFF2CF"
             )
+            if perfect, collectedSouvenirs.count >= 3 {
+                feedback.play(.souvenir, impact: .rigid)
+            }
         }
 
         commitSouvenirIfEligible()
@@ -2469,9 +2444,9 @@ final class BonzoGameScene: SKScene {
         rollbackPendingCritters()
         bankArmedThisThrow = false
         critter.safeDodge(reduceMotion: settings.reduceMotion)
-        floatLabel(
+        showToast(
             "保護動物安全閃過・連段中斷",
-            at: critter.position,
+            priority: 2,
             color: "#9FE5C3"
         )
         feedback.play(.miss, impact: .soft)
@@ -2502,9 +2477,11 @@ final class BonzoGameScene: SKScene {
                 },
             ]))
         }
-        floatLabel(
-            "漏接・本鏢 \(settlement.discardedPoints) 分作廢",
-            at: catchController.catcherPosition,
+        showToast(
+            settlement.discardedPoints > 0
+                ? "漏接・本鏢 \(settlement.discardedPoints) 分作廢"
+                : "漏接・這鏢空手回來",
+            priority: 2,
             color: "#FFC1A1"
         )
         feedback.play(.miss, impact: .soft)
@@ -2638,11 +2615,7 @@ final class BonzoGameScene: SKScene {
                 self.boomerang.addChild(node)
             },
         ]))
-        floatLabel(
-            "回程勾到開瓶器・接住才算",
-            at: boomerang.position,
-            color: "#FFE08A"
-        )
+        showToast("勾到開瓶器・接住才算", color: "#FFE08A")
     }
 
     private func commitSouvenirIfEligible() {
@@ -2662,10 +2635,11 @@ final class BonzoGameScene: SKScene {
         souvenirAwaitingReturn = false
         activeSouvenirNode?.removeFromParent()
         activeSouvenirNode = nil
-        floatLabel(
+        showToast(
             "正宗澳洲紀念品到手！",
-            at: catchController.catcherPosition,
-            color: "#FFF09B"
+            priority: 1,
+            color: "#FFF09B",
+            duration: 1.4
         )
         feedback.play(.souvenir, impact: .rigid)
     }
@@ -2713,19 +2687,6 @@ final class BonzoGameScene: SKScene {
         let remaining = runDuration.map {
             max(0, Int(ceil($0 - elapsed)))
         } ?? max(0, 9 - bossRushIndex)
-        let hint: String
-        if recoveryUntil > clock {
-            hint = "手先冷靜"
-        } else if mode == .flying,
-                  flightDuration * (1 - currentFlightProgress) <= 0.55 {
-            hint = bossCatchPending
-                ? "底部滑動，接住回敬"
-                : "底部滑動 Bonzo 接鏢"
-        } else if activeBoss != nil, bossSpawned {
-            hint = bossHint
-        } else {
-            hint = level.mechanic
-        }
         gameDelegate?.gameScene(
             self,
             didUpdate: GameHUDSnapshot(
@@ -2733,37 +2694,17 @@ final class BonzoGameScene: SKScene {
                 remaining: remaining,
                 goalCount: goalCount,
                 goal: effectiveGoal,
+                catcherX: catchController.catcherPosition.x,
                 comboMultiplier: comboMultiplier,
                 fever: frenzyController.isActive
                     ? 100
                     : frenzyController.charge,
-                hint: hint,
                 isUrgent: runDuration != nil && remaining <= 10,
                 souvenirFound: souvenirFound,
                 frenzyReady: frenzyController.isArmed,
                 frenzyActive: frenzyController.isActive
             )
         )
-    }
-
-    private var bossHint: String {
-        guard let boss = activeBoss else {
-            return "頭目正在整理肌肉"
-        }
-        if bossPrerequisitesRemaining > 0 {
-            let next = mechanismCommittedProgress[
-                .bossPrelude,
-                default: 0
-            ] + 1
-            return "章節機關 \(next)：照編號與出回程提示"
-        }
-        if boss.hitPoints >= 4 {
-            return "去程開姿勢，回程繞背"
-        }
-        if boss.hitPoints >= 2 {
-            return "碰到後，接住回敬"
-        }
-        return goldenCatch ? "金鏢去程開姿勢，回程收工" : "先接住一支鏢充能"
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2827,7 +2768,7 @@ final class BonzoGameScene: SKScene {
             mode = .ready
             isThrowArmed = false
             aimGuide.isHidden = true
-            floatLabel("往上拖，再放手", at: CGPoint(x: playerPosition.x, y: playerPosition.y + 70), color: "#FFF0C9")
+            showToast("往上拖遠一點，再放手", color: "#FFF0C9")
         }
     }
 
@@ -2994,11 +2935,6 @@ final class BonzoGameScene: SKScene {
                 .moveBy(x: 0, y: -3, duration: 0.28),
             ])),
         ]))
-        floatLabel(
-            "紀念品袋：叮！",
-            at: CGPoint(x: source.x, y: source.y + 40),
-            color: "#FFE08A"
-        )
         feedback.play(.souvenir, impact: .rigid)
         return souvenir
     }
@@ -3017,21 +2953,178 @@ final class BonzoGameScene: SKScene {
         )
     }
 
-    private func floatLabel(_ text: String, at point: CGPoint, color: String) {
+    /// Single semantic toast at a fixed position. At most one is visible;
+    /// identical text extends the current toast, and lower-priority messages
+    /// never replace a live higher-priority one.
+    private func showToast(
+        _ text: String,
+        priority: Int = 0,
+        color: String = "#FFF6E0",
+        duration: TimeInterval = 1.1
+    ) {
+        let isActive = clock < toastExpiresAt && toastContainer.alpha > 0.01
+        if isActive {
+            if text == toastText {
+                toastExpiresAt = clock + duration
+                return
+            }
+            guard priority >= toastPriority else { return }
+        }
+        toastText = text
+        toastPriority = priority
+        toastExpiresAt = clock + duration
+
+        toastLabel.text = text
+        toastLabel.fontColor = UIColor(hex: color)
+        toastLabel.fontSize = 15
+        while toastLabel.frame.width > size.width - 76, toastLabel.fontSize > 11 {
+            toastLabel.fontSize -= 1
+        }
+        let width = toastLabel.frame.width + 38
+        let height: CGFloat = 38
+        toastBackground.path = CGPath(
+            roundedRect: CGRect(
+                x: -width / 2,
+                y: -height / 2,
+                width: width,
+                height: height
+            ),
+            cornerWidth: height / 2,
+            cornerHeight: height / 2,
+            transform: nil
+        )
+        toastContainer.position = CGPoint(
+            x: size.width * 0.5,
+            // A dedicated rail below the compact HUD stays clear of the
+            // target band (roughly 30–65%) and the bottom catch controls.
+            y: size.height * 0.82
+        )
+        toastContainer.removeAllActions()
+        toastContainer.run(.fadeIn(withDuration: 0.12), withKey: "toastFade")
+    }
+
+    private func updateToast() {
+        guard
+            toastContainer.alpha > 0.9,
+            clock >= toastExpiresAt,
+            toastContainer.action(forKey: "toastFade") == nil
+        else {
+            return
+        }
+        toastContainer.run(
+            .fadeOut(withDuration: 0.18),
+            withKey: "toastFade"
+        )
+    }
+
+    /// Tiny per-target feedback next to the point of impact. Clamped to the
+    /// visible playfield above the catch band, capped at three at once.
+    private func microPop(
+        _ text: String,
+        at point: CGPoint,
+        color: String = "#FFE39A"
+    ) {
+        guard activeMicroPops < 3 else { return }
+        activeMicroPops += 1
         let label = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         label.text = text
-        label.fontSize = min(23, max(16, size.width * 0.045))
+        label.fontSize = 13
         label.fontColor = UIColor(hex: color)
-        label.position = CGPoint(x: point.x, y: point.y + 70)
+        let horizontalInset: CGFloat = 12
+        let availableWidth = max(1, size.width - horizontalInset * 2)
+        while label.frame.width > availableWidth, label.fontSize > 9 {
+            label.fontSize -= 1
+        }
+        let halfLabelWidth = min(
+            availableWidth / 2,
+            label.frame.width / 2
+        )
+        let minimumCenterX = horizontalInset + halfLabelWidth
+        let maximumCenterX = size.width - horizontalInset - halfLabelWidth
+        let clampedCenterX = maximumCenterX >= minimumCenterX
+            ? min(maximumCenterX, max(minimumCenterX, point.x))
+            : size.width * 0.5
+        label.position = CGPoint(
+            x: clampedCenterX,
+            y: min(size.height - 120, max(size.height * 0.26, point.y + 42))
+        )
         label.zPosition = 45
         effectsLayer.addChild(label)
+        let rise: CGFloat = settings.reduceMotion ? 0 : 20
         label.run(.sequence([
             .group([
-                .moveBy(x: 0, y: 36, duration: 0.85),
-                .fadeOut(withDuration: 0.85)
+                .moveBy(x: 0, y: rise, duration: 0.5),
+                .sequence([
+                    .wait(forDuration: 0.28),
+                    .fadeOut(withDuration: 0.22),
+                ]),
             ]),
-            .removeFromParent()
+            .run { [weak self] in
+                self?.activeMicroPops -= 1
+            },
+            .removeFromParent(),
         ]))
+    }
+
+    /// One summary per throw, anchored above Bonzo. Reuses a single node so a
+    /// new settlement always replaces the previous one.
+    private func bankPop(_ text: String, color: String) {
+        bankPopLabel.removeAllActions()
+        bankPopLabel.text = text
+        bankPopLabel.fontColor = UIColor(hex: color)
+        bankPopLabel.fontSize = 17
+        let horizontalInset: CGFloat = 12
+        let availableWidth = max(1, size.width - horizontalInset * 2)
+        while bankPopLabel.frame.width > availableWidth,
+              bankPopLabel.fontSize > 12 {
+            bankPopLabel.fontSize -= 1
+        }
+        let halfLabelWidth = min(
+            availableWidth / 2,
+            bankPopLabel.frame.width / 2
+        )
+        let minimumCenterX = horizontalInset + halfLabelWidth
+        let maximumCenterX = size.width - horizontalInset - halfLabelWidth
+        let clampedCenterX = maximumCenterX >= minimumCenterX
+            ? min(
+                maximumCenterX,
+                max(minimumCenterX, catchController.catcherPosition.x)
+            )
+            : size.width * 0.5
+        bankPopLabel.alpha = 1
+        bankPopLabel.position = CGPoint(
+            x: clampedCenterX,
+            y: catchController.catcherPosition.y + 66
+        )
+        let rise: CGFloat = settings.reduceMotion ? 0 : 26
+        bankPopLabel.run(.sequence([
+            .group([
+                .moveBy(x: 0, y: rise, duration: 0.7),
+                .sequence([
+                    .wait(forDuration: 0.42),
+                    .fadeOut(withDuration: 0.28),
+                ]),
+            ]),
+        ]))
+    }
+
+    /// Points a small chevron from Bonzo toward where the boomerang will
+    /// land, so the catch read works without any text.
+    private func updateCatchDirectionArrow() {
+        let catcher = catchController.catcherPosition
+        let finalLanding = boomerangPosition(progress: 1)
+        let offset = finalLanding.x - catcher.x
+        guard abs(offset) > 64 else {
+            catchDirectionArrow.isHidden = true
+            return
+        }
+        catchDirectionArrow.isHidden = false
+        catchDirectionArrow.xScale = offset > 0 ? 1 : -1
+        let proposedX = catcher.x + (offset > 0 ? 52 : -52)
+        catchDirectionArrow.position = CGPoint(
+            x: min(size.width - 18, max(18, proposedX)),
+            y: catcher.y
+        )
     }
 
     private func distance(
@@ -3088,7 +3181,9 @@ private final class CritterNode: SKNode {
     let maxHitPoints: Int
     var hitPoints: Int
     var baseY: CGFloat = 0
-    var direction: CGFloat = 1
+    var direction: CGFloat = 1 {
+        didSet { compensateTextMirroring() }
+    }
     var moveSpeed: CGFloat
     var behavior: Behavior = .idle
     var behaviorStarted: TimeInterval = 0
@@ -3103,6 +3198,21 @@ private final class CritterNode: SKNode {
     private var primedRing: SKShapeNode?
     private var competitionGear: [SKNode] = []
     private weak var souvenirBuckle: SKNode?
+    private var mirroredTextNodes: [SKLabelNode] = []
+
+    /// Text nodes are children of a node whose xScale flips with movement
+    /// direction; without a counter-flip, glyphs render mirrored.
+    private func registerTextNode(_ label: SKLabelNode) {
+        mirroredTextNodes.append(label)
+        compensateTextMirroring()
+    }
+
+    private func compensateTextMirroring() {
+        let flip: CGFloat = direction < 0 ? -1 : 1
+        for label in mirroredTextNodes {
+            label.xScale = flip
+        }
+    }
 
     init(
         id: Int,
@@ -3544,6 +3654,7 @@ private final class CritterNode: SKNode {
         salute.fontColor = UIColor(hex: "#FFF0A8")
         salute.position = CGPoint(x: 0, y: 118)
         statusLayer.addChild(salute)
+        registerTextNode(salute)
         salute.run(.sequence([
             .moveBy(x: 0, y: 14, duration: 0.5),
             .fadeOut(withDuration: 0.35),
@@ -3643,6 +3754,7 @@ private final class CritterNode: SKNode {
         label.verticalAlignmentMode = .center
         label.position = CGPoint(x: 0, y: 34)
         body.addChild(label)
+        registerTextNode(label)
 
         if let mechanismOrder {
             let orderBadge = SKShapeNode(circleOfRadius: 11)
@@ -3659,6 +3771,7 @@ private final class CritterNode: SKNode {
             orderLabel.verticalAlignmentMode = .center
             orderLabel.position = orderBadge.position
             body.addChild(orderLabel)
+            registerTextNode(orderLabel)
         }
     }
 
@@ -3711,6 +3824,7 @@ private final class CritterNode: SKNode {
         label.position = CGPoint(x: 0, y: 42)
         label.zPosition = 19
         body.addChild(label)
+        registerTextNode(label)
     }
 
     private func buildWombat() {
@@ -4321,6 +4435,7 @@ private final class CritterNode: SKNode {
         label.position = CGPoint(x: 25, y: -17)
         label.zPosition = 17
         body.addChild(label)
+        registerTextNode(label)
     }
 
     private func buildKangaroo() {
@@ -4435,6 +4550,7 @@ private final class CritterNode: SKNode {
         title.fontColor = UIColor.white.withAlphaComponent(0.75)
         title.position = CGPoint(x: 0, y: 130)
         statusLayer.addChild(title)
+        registerTextNode(title)
         for index in 0..<5 {
             let pip = SKShapeNode(rectOf: CGSize(width: 15, height: 8), cornerRadius: 4)
             pip.fillColor = UIColor(hex: "#FFD36E")
@@ -4493,16 +4609,6 @@ private extension GameplayArchetype {
             true
         default:
             false
-        }
-    }
-
-    var firstPassLabel: String {
-        switch self {
-        case .outboundFlipReturn: "翻肚裝傻"
-        case .wakeAndReturn: "醒了，還很不滿"
-        case .curlAndUncurl: "縮成刺球"
-        case .openJawCounter: "鱷嘴氣勢 -1"
-        default: "空檔打開"
         }
     }
 

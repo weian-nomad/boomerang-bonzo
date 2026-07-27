@@ -68,7 +68,7 @@ xcodebuild \
 
 ## 測試
 
-`BoomerangBonzoTests` 已加入共用 scheme，涵蓋 54 關資料完整性、v2→v3 存檔遷移、道路徽章、收藏、三支側向鏢、免費／完整內容閘門、交易狀態、暫存計分、空間接鏢、Frenzy 與額外模式規則。`BoomerangBonzoUITests` 會從地圖打開完整巡迴、捲到購買區並確認按鈕顯示 StoreKit 動態價格。
+`BoomerangBonzoTests` 已加入共用 scheme，涵蓋 54 關資料完整性、v2→v3 存檔遷移、道路徽章、收藏、三支側向鏢、免費／完整內容閘門、交易狀態、暫存計分、空間接鏢、Frenzy 與額外模式規則。`BoomerangBonzoUITests` 包含兩條流程：從地圖打開完整巡迴並確認 StoreKit 動態價格，以及實際進入關卡、拖動接鏢區、驗證 HUD、暫停與繼續。
 
 共用 scheme 會載入 `Configuration.storekit`。可在 Xcode 的 StoreKit Transaction Manager 模擬購買、取消、待處理、退款與家庭共享，不需修改正式商品 ID。
 
@@ -78,9 +78,12 @@ xcodebuild \
   -scheme BoomerangBonzo \
   -sdk iphonesimulator \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  CODE_SIGNING_ALLOWED=NO \
   test
 ```
+
+測試不要加入 `CODE_SIGNING_ALLOWED=NO`；Keychain 權益快取測試需要正常的
+模擬器簽章環境。UI 測試建議使用全新的模擬器，避免先前的測試購買留在
+Keychain 而改變完整巡迴按鈕狀態。
 
 ## 安裝到 iPhone
 

@@ -1,21 +1,20 @@
 import StoreKitTest
 import XCTest
 
+@MainActor
 final class FullTourPaywallUITests: XCTestCase {
-    private var storeKitSession: SKTestSession!
-
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
 
-        storeKitSession = try SKTestSession(
+    func testFullTourPaywallShowsStoreKitPrice() throws {
+        let storeKitSession = try SKTestSession(
             configurationFileNamed: "Configuration"
         )
         storeKitSession.disableDialogs = true
         storeKitSession.resetToDefaultState()
         storeKitSession.clearTransactions()
-    }
 
-    func testFullTourPaywallShowsStoreKitPrice() {
         let app = XCUIApplication()
         app.launch()
 

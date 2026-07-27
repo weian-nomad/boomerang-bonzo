@@ -111,7 +111,7 @@ Web 驗證仍包含原本五關規則、本機存檔、離線外殼與輸出 HTM
 - `ios/BoomerangBonzo/Model/`：54 關規則、道路徽章、27 個收藏、三支側向鏢與本機存檔
 - `ios/BoomerangBonzo/Commerce/`：StoreKit 2 永久解鎖、交易驗證與 Keychain 離線憑證
 - `ios/BoomerangBonzo/Views/`：SwiftUI 關卡地圖、說明與結算介面
-- `ios/BoomerangBonzoUITests/`：從地圖開啟完整巡迴並驗證 StoreKit 動態價格
+- `ios/BoomerangBonzoUITests/`：驗證 StoreKit 動態價格，以及實際關卡的 HUD、接鏢拖動與暫停流程
 - `ios/Configuration.storekit`：本機購買、取消、待處理、恢復與家庭共享測試商品
 - `ios/BoomerangBonzo/PrivacyInfo.xcprivacy`：本機存檔用途與零資料收集聲明
 - `ios/project.yml`：XcodeGen 專案設定

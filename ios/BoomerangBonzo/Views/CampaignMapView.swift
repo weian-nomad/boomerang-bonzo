@@ -14,6 +14,7 @@ struct CampaignMapView: View {
 
     @State private var expandedChapter: CampaignChapter = .newSouthWales
     @State private var showsPrivacy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var completedLevelCount: Int {
         LevelDefinition.all.filter {
@@ -36,14 +37,15 @@ struct CampaignMapView: View {
             SunsetBackdrop(palette: mapPalette)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    header
-                    quickActions
+                VStack(alignment: .leading, spacing: 16) {
+                    titleRow
+                    heroCard
+                    iconRow
                     tourMap
-                    privacyButton
+                    footer
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 18)
+                .padding(.top, 12)
                 .padding(.bottom, 42)
             }
             .scrollIndicators(.hidden)
@@ -53,84 +55,132 @@ struct CampaignMapView: View {
             PrivacyPolicyView()
         }
         .onAppear {
-            expandedChapter = latestUnlockedChapter
+            expandedChapter = heroLevel.map(\.chapter) ?? latestUnlockedChapter
         }
     }
 
-    private var header: some View {
-        SunsetGlassPanel {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    LocalModeBadge()
+    private var titleRow: some View {
+        HStack(spacing: 10) {
+            Text("全澳巡迴")
+                .font(.system(.title2, design: .rounded, weight: .black))
+                .foregroundStyle(BonzoViewTheme.paper)
+                .tracking(-0.5)
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 0)
+
+            fullTourStatus
+        }
+    }
+
+    /// The next thing to play, promoted to the very top of the map.
+    private var heroLevel: LevelDefinition? {
+        LevelDefinition.all.first {
+            progress.isUnlocked(levelID: $0.id)
+                && !progress.record(for: $0.id).isCompleted
+                && FullTourAccessPolicy.canAccessCampaignLevel(
+                    $0.id,
+                    hasFullTour: hasFullTourAccess
+                )
+        }
+    }
+
+    @ViewBuilder
+    private var heroCard: some View {
+        if let level = heroLevel {
+            let isFresh = completedLevelCount == 0
+            Button {
+                onSelect(level)
+            } label: {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("\(level.chapter.name)・第 \(level.slot) 關")
+                            .font(.system(.caption, design: .rounded, weight: .heavy))
+                            .foregroundStyle(BonzoViewTheme.ink.opacity(0.7))
+                        Text(isFresh ? "開始「\(level.name)」" : "繼續「\(level.name)」")
+                            .font(.system(.title3, design: .rounded, weight: .black))
+                            .foregroundStyle(BonzoViewTheme.ink)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("主關 \(completedLevelCount)／54・徽章 \(earnedBadgeCount)／162")
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
+                            .foregroundStyle(BonzoViewTheme.ink.opacity(0.62))
+                            .monospacedDigit()
+                    }
 
                     Spacer(minLength: 0)
 
-                    fullTourStatus
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.system(size: 37, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.ink.opacity(0.85))
                 }
-
-                if progress.unlockedCosmetics.contains(.trueBonzoFrame) {
-                    Label("TRUE BONZO・162／162", systemImage: "crown.fill")
-                        .font(.system(size: 13, weight: .black, design: .rounded))
-                        .foregroundStyle(BonzoViewTheme.amber)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 34)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(BonzoViewTheme.ink.opacity(0.42))
-                        )
-                        .overlay {
-                            Capsule(style: .continuous)
-                                .stroke(BonzoViewTheme.amber, lineWidth: 2)
-                        }
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("全澳巡迴")
-                        .font(.system(.largeTitle, design: .rounded, weight: .black))
-                        .foregroundStyle(BonzoViewTheme.paper)
-                        .tracking(-0.7)
-                        .accessibilityAddTraits(.isHeader)
-
-                    Text(
-                        hasFullTourAccess
-                            ? "九章公路。五十四關。購買後完全離線遊玩。"
-                            : "前 12 關免費。喜歡手感，再一次解鎖完整巡迴。"
-                    )
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: 8),
-                        GridItem(.flexible(), spacing: 8),
-                    ],
-                    spacing: 8
-                ) {
-                    dashboardMetric(
-                        title: "主關",
-                        value: "\(completedLevelCount)／54",
-                        symbol: "map.fill"
-                    )
-                    dashboardMetric(
-                        title: "道路徽章",
-                        value: "\(earnedBadgeCount)／162",
-                        symbol: "seal.fill"
-                    )
-                    dashboardMetric(
-                        title: "紀念品",
-                        value: "\(profile.souvenirCount)／27",
-                        symbol: "shippingbox.fill"
-                    )
-                    dashboardMetric(
-                        title: "裝備鏢",
-                        value: profile.equippedBoomerang.displayName,
-                        symbol: "scope"
-                    )
-                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(BonzoViewTheme.amber)
+                )
+                .shadow(
+                    color: BonzoViewTheme.ink.opacity(0.3),
+                    radius: 14,
+                    y: 8
+                )
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(
+                "\(isFresh ? "開始" : "繼續")第 \(level.id) 關，\(level.name)"
+            )
+            .accessibilityHint("開啟關卡說明")
+        } else if !hasFullTourAccess {
+            Button(action: onOpenFullTour) {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("前 12 關都通了")
+                            .font(.system(.caption, design: .rounded, weight: .heavy))
+                            .foregroundStyle(BonzoViewTheme.ink.opacity(0.7))
+                        Text("解鎖完整澳洲巡迴")
+                            .font(.system(.title3, design: .rounded, weight: .black))
+                            .foregroundStyle(BonzoViewTheme.ink)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "map.fill")
+                        .font(.system(size: 30, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.ink.opacity(0.85))
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(BonzoViewTheme.amber)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("查看一次購買永久解鎖的內容")
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 26, weight: .black))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("五十四關全數通過")
+                        .font(.system(.headline, design: .rounded, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.paper)
+                    Text("徽章 \(earnedBadgeCount)／162。挑喜歡的路段再跑一次。")
+                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                        .foregroundStyle(BonzoViewTheme.mutedPaper)
+                        .monospacedDigit()
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(BonzoViewTheme.panel.opacity(0.78))
+            )
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -138,10 +188,10 @@ struct CampaignMapView: View {
     private var fullTourStatus: some View {
         if hasFullTourAccess {
             Label("完整巡迴", systemImage: "checkmark.seal.fill")
-                .font(.system(size: 12, weight: .black, design: .rounded))
+                .font(.system(.caption, design: .rounded, weight: .black))
                 .foregroundStyle(BonzoViewTheme.amber)
                 .padding(.horizontal, 11)
-                .frame(minHeight: 34)
+                .frame(minHeight: 44)
                 .background(
                     Capsule(style: .continuous)
                         .fill(BonzoViewTheme.ink.opacity(0.42))
@@ -150,10 +200,10 @@ struct CampaignMapView: View {
         } else {
             Button(action: onOpenFullTour) {
                 Label("完整巡迴", systemImage: "map.fill")
-                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .font(.system(.caption, design: .rounded, weight: .black))
                     .foregroundStyle(BonzoViewTheme.ink)
                     .padding(.horizontal, 11)
-                    .frame(minHeight: 34)
+                    .frame(minHeight: 44)
                     .background(
                         Capsule(style: .continuous)
                             .fill(BonzoViewTheme.amber)
@@ -165,138 +215,87 @@ struct CampaignMapView: View {
         }
     }
 
-    private func dashboardMetric(
-        title: String,
-        value: String,
-        symbol: String
-    ) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .black))
-                .foregroundStyle(BonzoViewTheme.amber)
-                .frame(width: 22)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(BonzoViewTheme.mutedPaper)
-                Text(value)
-                    .font(.system(.subheadline, design: .rounded, weight: .black))
-                    .foregroundStyle(BonzoViewTheme.paper)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.68)
-                    .monospacedDigit()
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-        .padding(.horizontal, 11)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(BonzoViewTheme.ink.opacity(0.32))
-        )
-        .accessibilityElement(children: .combine)
-    }
-
-    private var quickActions: some View {
-        LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: 10),
-                GridItem(.flexible(), spacing: 10),
-            ],
-            spacing: 10
-        ) {
-            mapAction(
+    private var iconRow: some View {
+        HStack(spacing: 8) {
+            iconAction(
                 title: "收藏櫃",
-                detail: "\(profile.souvenirCount)／27",
                 symbol: "shippingbox.fill",
+                detail: "袋鼠蛋蛋 \(profile.souvenirCount)／27",
                 action: onOpenCollection
             )
-            mapAction(
-                title: "全澳動物圖鑑",
-                detail: "45 種・5 種職能",
+            iconAction(
+                title: "圖鑑",
                 symbol: "pawprint.fill",
+                detail: "45 種澳洲動物圖鑑",
                 action: onOpenFieldGuide
             )
-            mapAction(
-                title: "Roadhouse 鏢架",
-                detail: profile.equippedBoomerang.displayName,
+            iconAction(
+                title: "鏢架",
                 symbol: "scope",
+                detail: "目前裝備 \(profile.equippedBoomerang.displayName)",
                 action: onOpenLoadout
             )
-            mapAction(
-                title: "特技與連戰",
-                detail: "18 題・Rodeo・Boss Rush",
+            iconAction(
+                title: "特技",
                 symbol: "flag.checkered",
+                detail: "特技、Rodeo 與 Boss Rush",
                 action: onOpenBonusModes
             )
-            mapAction(
+            iconAction(
                 title: "設定",
-                detail: "聲音・震動・輔助",
                 symbol: "slider.horizontal.3",
+                detail: "聲音、震動與輔助",
                 action: onOpenSettings
             )
         }
     }
 
-    private func mapAction(
+    private func iconAction(
         title: String,
-        detail: String,
         symbol: String,
+        detail: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            VStack(spacing: 5) {
                 Image(systemName: symbol)
                     .font(.system(size: 17, weight: .black))
                     .foregroundStyle(BonzoViewTheme.amber)
-                    .frame(width: 24)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(.subheadline, design: .rounded, weight: .black))
-                        .foregroundStyle(BonzoViewTheme.paper)
-                    Text(detail)
-                        .font(.system(.caption2, design: .rounded, weight: .semibold))
-                        .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.68)
-                }
-
-                Spacer(minLength: 0)
+                    .frame(width: 46, height: 46)
+                    .background(
+                        Circle()
+                            .fill(BonzoViewTheme.panel.opacity(0.78))
+                    )
+                    .overlay {
+                        Circle()
+                            .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                    }
+                Text(title)
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(BonzoViewTheme.mutedPaper)
             }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 62)
-            .background(
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
-                    .fill(BonzoViewTheme.panel.opacity(0.78))
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
-            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
     }
 
     private var tourMap: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("澳洲巡迴公路")
-                        .font(.system(.title2, design: .rounded, weight: .black))
-                        .foregroundStyle(BonzoViewTheme.paper)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("通過每章 Boss，下一段公路才會開。")
-                        .font(.system(.caption, design: .rounded, weight: .semibold))
-                        .foregroundStyle(BonzoViewTheme.mutedPaper)
-                }
+                Text("巡迴公路")
+                    .font(.system(.headline, design: .rounded, weight: .black))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                    .accessibilityAddTraits(.isHeader)
 
                 Spacer()
 
-                Image(systemName: "location.north.fill")
-                    .font(.system(size: 20, weight: .black))
-                    .foregroundStyle(BonzoViewTheme.amber)
-                    .accessibilityLabel("地圖北方")
+                Text("通過每章 Boss 開下一段")
+                    .font(.system(.caption2, design: .rounded, weight: .semibold))
+                    .foregroundStyle(BonzoViewTheme.mutedPaper)
             }
 
             VStack(spacing: 0) {
@@ -311,19 +310,10 @@ struct CampaignMapView: View {
                             toLeading: chapterIsLeading(index + 1),
                             showsFerry: next == .tasmania
                         )
-                        .frame(height: next == .tasmania ? 78 : 54)
+                        .frame(height: next == .tasmania ? 64 : 44)
                         .accessibilityHidden(true)
                     }
                 }
-            }
-            .padding(.vertical, 10)
-            .background {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(BonzoViewTheme.panel.opacity(0.46))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
             }
         }
     }
@@ -381,32 +371,62 @@ struct CampaignMapView: View {
                     progress: progress,
                     onSelect: onSelect
                 )
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(
+                    reduceMotion
+                        ? .identity
+                        : .opacity.combined(with: .move(edge: .top))
+                )
             }
         }
         .padding(.horizontal, 12)
-        .animation(.easeInOut(duration: 0.22), value: expandedChapter)
+        .animation(
+            reduceMotion ? nil : .easeInOut(duration: 0.22),
+            value: expandedChapter
+        )
     }
 
-    private var privacyButton: some View {
-        Button {
-            showsPrivacy = true
-        } label: {
-            Label("隱私與支援", systemImage: "hand.raised.fill")
-                .font(.system(.body, design: .rounded, weight: .heavy))
-                .foregroundStyle(BonzoViewTheme.paper)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(BonzoViewTheme.panel.opacity(0.72))
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+    private var footer: some View {
+        VStack(spacing: 10) {
+            if progress.unlockedCosmetics.contains(.trueBonzoFrame) {
+                Label("TRUE BONZO・162／162", systemImage: "crown.fill")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 34)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(BonzoViewTheme.ink.opacity(0.42))
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(BonzoViewTheme.amber, lineWidth: 2)
+                    }
+            }
+
+            HStack(spacing: 14) {
+                LocalModeBadge()
+
+                Spacer(minLength: 0)
+
+                Button {
+                    showsPrivacy = true
+                } label: {
+                    Label("隱私與支援", systemImage: "hand.raised.fill")
+                        .font(.system(.footnote, design: .rounded, weight: .heavy))
+                        .foregroundStyle(BonzoViewTheme.paper)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(BonzoViewTheme.panel.opacity(0.72))
+                        )
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("查看本機資料保存方式與支援資訊")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("查看本機資料保存方式與支援資訊")
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
     }
 
     private var latestUnlockedChapter: CampaignChapter {
@@ -564,7 +584,9 @@ private struct ChapterMapMarker: View {
                     ? "完整巡迴內容"
                     : isCompleted
                         ? "章印已蓋"
-                        : isUnlocked ? "點一下展開" : "公路未開"
+                        : isUnlocked
+                            ? (isExpanded ? "目前路段" : "點一下展開")
+                            : "公路未開"
             )
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
                 .foregroundStyle(BonzoViewTheme.mutedPaper)
@@ -645,114 +667,64 @@ private struct ChapterLevelRoute: View {
     let onSelect: (LevelDefinition) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(levels.enumerated()), id: \.element.id) {
-                index,
-                level in
-                levelRow(level, index: index)
-
-                if index < levels.count - 1 {
-                    Rectangle()
-                        .fill(Color.clear)
-                        .frame(height: 14)
-                        .overlay {
-                            VStack(spacing: 3) {
-                                ForEach(0..<3, id: \.self) { _ in
-                                    Circle()
-                                        .fill(BonzoViewTheme.amber.opacity(0.42))
-                                        .frame(width: 3, height: 3)
-                                }
-                            }
-                        }
-                        .accessibilityHidden(true)
-                }
+        VStack(spacing: 6) {
+            ForEach(levels, id: \.id) { level in
+                levelRow(level)
             }
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(BonzoViewTheme.ink.opacity(0.34))
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        }
+        .padding(.bottom, 4)
     }
 
-    private func levelRow(
-        _ level: LevelDefinition,
-        index: Int
-    ) -> some View {
+    private func levelRow(_ level: LevelDefinition) -> some View {
         let record = progress.record(for: level.id)
         let unlocked = progress.isUnlocked(levelID: level.id)
-        let leading = index.isMultiple(of: 2)
 
         return Button {
             onSelect(level)
         } label: {
             HStack(spacing: 12) {
-                if !leading {
-                    Spacer(minLength: 20)
-                    levelLabel(level, record: record, alignment: .trailing)
-                }
-
                 LevelRoadNode(
                     level: level,
                     record: record,
                     isUnlocked: unlocked
                 )
 
-                if leading {
-                    levelLabel(level, record: record, alignment: .leading)
-                    Spacer(minLength: 20)
+                HStack(spacing: 5) {
+                    if level.isBoss {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 12, weight: .black))
+                            .foregroundStyle(BonzoViewTheme.amber)
+                    }
+                    Text(level.name)
+                        .font(.system(.subheadline, design: .rounded, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.paper)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.leading)
                 }
+
+                Spacer(minLength: 8)
+
+                RoadBadgeStrip(earned: record.earnedBadges)
             }
-            .frame(maxWidth: .infinity, minHeight: 68)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(BonzoViewTheme.ink.opacity(0.30))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(levelAccessibilityLabel(
+                level,
+                record: record,
+                unlocked: unlocked
+            ))
         }
         .buttonStyle(.plain)
         .disabled(!unlocked)
         .opacity(unlocked ? 1 : 0.55)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(levelAccessibilityLabel(
-            level,
-            record: record,
-            unlocked: unlocked
-        ))
         .accessibilityHint(unlocked ? "開啟關卡說明" : "先完成前一關")
-    }
-
-    private func levelLabel(
-        _ level: LevelDefinition,
-        record: LevelRecord,
-        alignment: HorizontalAlignment
-    ) -> some View {
-        VStack(alignment: alignment, spacing: 3) {
-            HStack(spacing: 5) {
-                if level.isBoss {
-                    Image(systemName: "crown.fill")
-                        .foregroundStyle(BonzoViewTheme.amber)
-                }
-                Text(level.name)
-                    .font(.system(.subheadline, design: .rounded, weight: .black))
-                    .foregroundStyle(BonzoViewTheme.paper)
-                    .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-            }
-
-            RoadBadgeStrip(earned: record.earnedBadges)
-
-            if record.bestScore > 0 {
-                Text("最佳 \(record.bestScore.formatted())")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(BonzoViewTheme.mutedPaper)
-                    .monospacedDigit()
-            }
-        }
-        .frame(
-            maxWidth: 190,
-            alignment: alignment == .leading ? .leading : .trailing
-        )
     }
 
     private func levelAccessibilityLabel(
@@ -793,25 +765,21 @@ private struct LevelRoadNode: View {
             if isUnlocked {
                 if level.isBoss {
                     Image(systemName: record.isCompleted ? "crown.fill" : "crown")
-                        .font(.system(size: 21, weight: .black))
+                        .font(.system(size: 17, weight: .black))
                         .foregroundStyle(accent)
                 } else {
                     Text("\(level.slot)")
-                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(accent)
                         .monospacedDigit()
                 }
             } else {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(BonzoViewTheme.mutedPaper.opacity(0.44))
             }
         }
-        .frame(width: level.isBoss ? 60 : 54, height: level.isBoss ? 60 : 54)
-        .shadow(
-            color: accent.opacity(record.isCompleted ? 0.28 : 0.08),
-            radius: 8
-        )
+        .frame(width: level.isBoss ? 48 : 44, height: level.isBoss ? 48 : 44)
     }
 }
 

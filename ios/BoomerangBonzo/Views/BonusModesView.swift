@@ -14,17 +14,10 @@ struct BonusModesView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    SunsetGlassPanel {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("路邊特技")
-                                .font(.system(size: 31, weight: .black, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.paper)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("18 題一鏢小考，再附兩個不需要伺服器的麻煩。")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        }
-                    }
+                    ArcadePageHeader(
+                        title: "路邊特技",
+                        subtitle: "18 題一鏢小考，再附兩個不需要伺服器的麻煩。"
+                    )
 
                     forEachChapter
                     extraModes

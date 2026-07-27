@@ -14,18 +14,10 @@ struct BoomerangLoadoutView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    SunsetGlassPanel {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Roadhouse 鏢架")
-                                .font(.system(size: 31, weight: .black, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.paper)
-                                .tracking(-0.6)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("三支都是側向解法。沒有稀有度，也不准偷偷升級。")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        }
-                    }
+                    ArcadePageHeader(
+                        title: "Roadhouse 鏢架",
+                        subtitle: "三支都是側向解法。沒有稀有度，也不准偷偷升級。"
+                    )
 
                     ForEach(TourBoomerangCatalog.all) { definition in
                         loadoutCard(definition)

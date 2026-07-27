@@ -42,33 +42,30 @@ struct RooBallsCollectionView: View {
     }
 
     private var header: some View {
-        SunsetGlassPanel {
-            HStack(spacing: 16) {
-                RooBallsSouvenirView(
-                    definition: RooBallsCollection.all.last!,
-                    isCollected: profile.souvenirCount == RooBallsCollection.all.count,
-                    size: 74
-                )
+        HStack(spacing: 14) {
+            RooBallsSouvenirView(
+                definition: RooBallsCollection.all.last!,
+                isCollected: profile.souvenirCount == RooBallsCollection.all.count,
+                size: 60
+            )
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("袋鼠蛋蛋紀念品櫃")
-                        .font(.system(size: 29, weight: .black, design: .rounded))
-                        .foregroundStyle(BonzoViewTheme.paper)
-                        .tracking(-0.6)
-                        .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("袋鼠蛋蛋紀念品櫃")
+                    .font(.system(size: 27, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                    .tracking(-0.6)
+                    .minimumScaleFactor(0.75)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
 
-                    Text("\(profile.souvenirCount)／27")
-                        .font(.system(size: 18, weight: .black, design: .rounded))
-                        .foregroundStyle(BonzoViewTheme.amber)
-                        .monospacedDigit()
-
-                    Text("只收藏，不消耗。Roadhouse 終於守住了底線。")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(BonzoViewTheme.mutedPaper)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("\(profile.souvenirCount)／27・只收藏，不消耗。")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                    .monospacedDigit()
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
     }
 
     private var milestones: some View {

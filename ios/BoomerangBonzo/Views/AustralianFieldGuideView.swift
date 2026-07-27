@@ -30,29 +30,14 @@ struct AustralianFieldGuideView: View {
     }
 
     private var header: some View {
-        SunsetGlassPanel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("全澳動物圖鑑")
-                            .font(.system(size: 31, weight: .black, design: .rounded))
-                            .foregroundStyle(BonzoViewTheme.paper)
-                            .tracking(-0.6)
-                            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 12) {
+            ArcadePageHeader(
+                title: "全澳動物圖鑑",
+                subtitle: "45 種原生動物・5 種玩法職能",
+                subtitleColor: BonzoViewTheme.amber
+            )
 
-                        Text("45 種原生動物・5 種玩法職能")
-                            .font(.system(size: 15, weight: .black, design: .rounded))
-                            .foregroundStyle(BonzoViewTheme.amber)
-                    }
-
-                    Spacer(minLength: 12)
-
-                    Image(systemName: "pawprint.fill")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(BonzoViewTheme.amber)
-                        .accessibilityHidden(true)
-                }
-
+            VStack(alignment: .leading, spacing: 10) {
                 Text("有競技護具的角色才是對手。沒有護具的野生動物，要避開、讀牠的提示，或命中旁邊的機關。")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(BonzoViewTheme.mutedPaper)
@@ -70,6 +55,11 @@ struct AustralianFieldGuideView: View {
                     }
                 }
             }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(BonzoViewTheme.ink.opacity(0.4))
+            )
         }
     }
 

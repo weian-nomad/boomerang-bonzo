@@ -12,6 +12,9 @@ struct ResultOverlayView: View {
     let onRetry: () -> Void
     let onMap: () -> Void
 
+    @State private var showsExtraMetrics = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     init(
         result: GameResult,
         level: LevelDefinition,
@@ -43,20 +46,19 @@ struct ResultOverlayView: View {
 
             ScrollView {
                 SunsetGlassPanel {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
                         resultHeader
 
-                        Divider()
-                            .overlay(Color.white.opacity(0.15))
-
-                        metrics
+                        scoreBlock
 
                         badgeSummary
 
                         souvenirSummary
 
+                        extraMetrics
+
                         Text(resultCopy)
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .font(.system(.footnote, design: .rounded, weight: .semibold))
                             .foregroundStyle(BonzoViewTheme.mutedPaper)
                             .fixedSize(horizontal: false, vertical: true)
 
@@ -73,57 +75,85 @@ struct ResultOverlayView: View {
     }
 
     private var resultHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("第 \(level.id) 關")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(bonzoHex: level.palette.accent))
-
-                Spacer()
-
-                LocalModeBadge()
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("第 \(level.id) 關・\(level.name)")
+                .font(.system(.footnote, design: .rounded, weight: .heavy))
+                .foregroundStyle(Color(bonzoHex: level.palette.accent))
 
             Text(result.isCleared ? "過關。" : "時間到了。")
-                .font(.system(size: 36, weight: .black, design: .rounded))
+                .font(.system(.largeTitle, design: .rounded, weight: .black))
                 .foregroundStyle(BonzoViewTheme.paper)
                 .tracking(-0.8)
                 .accessibilityAddTraits(.isHeader)
-
-            if result.isCleared {
-                RoadBadgeStrip(
-                    earned: earnedBadges,
-                    newlyEarned: newlyEarnedBadges,
-                    showsLabels: true
-                )
-            } else {
-                Text("\(result.goalCount)／\(level.goal)")
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundStyle(BonzoViewTheme.paper)
-                    .monospacedDigit()
-                    .accessibilityLabel("完成 \(result.goalCount)，目標 \(level.goal)")
-            }
         }
     }
 
-    private var metrics: some View {
-        LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: 10),
-                GridItem(.flexible(), spacing: 10),
-            ],
-            spacing: 10
-        ) {
-            ArcadeMetric(label: "分數", value: result.score.formatted())
-            ArcadeMetric(
-                label: "目標",
-                value: "\(result.goalCount)／\(level.goal)"
-            )
-            ArcadeMetric(label: "最高連段", value: "×\(result.bestCombo)")
-            ArcadeMetric(
-                label: "接鏢率",
-                value: "\(Int((result.metrics.catchRate * 100).rounded()))%"
-            )
+    private var scoreBlock: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("分數")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(BonzoViewTheme.mutedPaper)
+                Text(result.score.formatted())
+                    .font(.system(.largeTitle, design: .rounded, weight: .black))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(
+                    level.archetype == .confidenceBoss
+                        ? "剩餘自信"
+                        : "目標"
+                )
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(BonzoViewTheme.mutedPaper)
+                Text(resultObjectiveValue)
+                    .font(.system(.title2, design: .rounded, weight: .black))
+                    .foregroundStyle(
+                        result.goalCount >= level.goal
+                            ? BonzoViewTheme.amber
+                            : BonzoViewTheme.paper
+                    )
+                    .monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(scoreAccessibilityLabel)
+    }
+
+    private var resultObjectiveValue: String {
+        if level.archetype == .confidenceBoss {
+            return max(0, level.goal - result.goalCount).formatted()
+        }
+        return "\(result.goalCount)／\(level.goal)"
+    }
+
+    private var scoreAccessibilityLabel: String {
+        if level.archetype == .confidenceBoss {
+            return "分數 \(result.score)，剩餘自信 \(resultObjectiveValue)"
+        }
+        return "分數 \(result.score)，目標完成 \(result.goalCount)，共 \(level.goal)"
+    }
+
+    @ViewBuilder
+    private var badgeSummary: some View {
+        if !newlyEarnedBadges.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("新道路徽章 +\(newlyEarnedBadges.count)")
+                    .font(.system(.footnote, design: .rounded, weight: .black))
+                    .foregroundStyle(BonzoViewTheme.amber)
+
+                RoadBadgeStrip(
+                    earned: newlyEarnedBadges,
+                    newlyEarned: newlyEarnedBadges,
+                    showsLabels: true
+                )
+            }
         }
     }
 
@@ -134,25 +164,25 @@ struct ResultOverlayView: View {
                 RooBallsSouvenirView(
                     definition: collectedSouvenir,
                     isCollected: true,
-                    size: 54
+                    size: 50
                 )
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("正宗澳洲紀念品到手！")
-                    .font(.system(size: 15, weight: .heavy, design: .rounded))
-                    .foregroundStyle(BonzoViewTheme.paper)
+                        .font(.system(.footnote, design: .rounded, weight: .heavy))
+                        .foregroundStyle(BonzoViewTheme.paper)
 
                     Text(
                         "\(collectedSouvenir.tag) 袋鼠蛋蛋・\(souvenirCount)／27"
                     )
-                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .font(.system(.caption, design: .rounded, weight: .black))
                     .foregroundStyle(BonzoViewTheme.amber)
                     .monospacedDigit()
                 }
 
                 Spacer(minLength: 0)
             }
-            .padding(13)
+            .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(BonzoViewTheme.amber.opacity(0.10))
@@ -165,25 +195,41 @@ struct ResultOverlayView: View {
         }
     }
 
-    private var badgeSummary: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(
-                newlyEarnedBadges.isEmpty
-                    ? "道路徽章"
-                    : "新道路徽章 +\(newlyEarnedBadges.count)"
-            )
-            .font(.system(size: 14, weight: .black, design: .rounded))
-            .foregroundStyle(
-                newlyEarnedBadges.isEmpty
-                    ? BonzoViewTheme.mutedPaper
-                    : BonzoViewTheme.amber
-            )
+    private var extraMetrics: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                    showsExtraMetrics.toggle()
+                }
+            } label: {
+                HStack {
+                    Text("更多統計")
+                        .font(.system(.caption, design: .rounded, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.mutedPaper)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(BonzoViewTheme.mutedPaper)
+                        .rotationEffect(.degrees(showsExtraMetrics ? 180 : 0))
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("更多統計")
+            .accessibilityHint(showsExtraMetrics ? "收合連段與接鏢率" : "展開連段與接鏢率")
 
-            RoadBadgeStrip(
-                earned: earnedBadges,
-                newlyEarned: newlyEarnedBadges,
-                showsLabels: true
-            )
+            if showsExtraMetrics {
+                HStack(spacing: 10) {
+                    ArcadeMetric(label: "最高連段", value: "×\(result.bestCombo)")
+                    ArcadeMetric(
+                        label: "接鏢率",
+                        value: "\(Int((result.metrics.catchRate * 100).rounded()))%"
+                    )
+                }
+                .padding(.bottom, 6)
+                .transition(reduceMotion ? .identity : .opacity)
+            }
         }
     }
 
@@ -207,22 +253,24 @@ struct ResultOverlayView: View {
 
     @ViewBuilder
     private var actions: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             if result.isCleared, let onNext {
                 Button(action: onNext) {
                     Label(nextActionTitle, systemImage: "arrow.right")
                 }
                 .buttonStyle(ArcadePrimaryButtonStyle())
 
-                Button(action: onRetry) {
-                    Label("再投一次", systemImage: "arrow.counterclockwise")
-                }
-                .buttonStyle(ArcadeSecondaryButtonStyle())
+                HStack(spacing: 10) {
+                    Button(action: onRetry) {
+                        Label("再投一次", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(ArcadeCompactSecondaryButtonStyle())
 
-                Button(action: onMap) {
-                    Label("回關卡地圖", systemImage: "map")
+                    Button(action: onMap) {
+                        Label("回地圖", systemImage: "map")
+                    }
+                    .buttonStyle(ArcadeCompactSecondaryButtonStyle())
                 }
-                .buttonStyle(ArcadeSecondaryButtonStyle())
             } else if result.isCleared {
                 Button(action: onMap) {
                     Label("回關卡地圖", systemImage: "map")
@@ -232,7 +280,7 @@ struct ResultOverlayView: View {
                 Button(action: onRetry) {
                     Label("再投一次", systemImage: "arrow.counterclockwise")
                 }
-                .buttonStyle(ArcadeSecondaryButtonStyle())
+                .buttonStyle(ArcadeCompactSecondaryButtonStyle())
             } else {
                 Button(action: onRetry) {
                     Label("再投一次", systemImage: "arrow.counterclockwise")
@@ -242,7 +290,7 @@ struct ResultOverlayView: View {
                 Button(action: onMap) {
                     Label("回關卡地圖", systemImage: "map")
                 }
-                .buttonStyle(ArcadeSecondaryButtonStyle())
+                .buttonStyle(ArcadeCompactSecondaryButtonStyle())
             }
         }
     }
