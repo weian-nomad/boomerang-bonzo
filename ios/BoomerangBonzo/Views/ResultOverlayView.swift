@@ -7,9 +7,34 @@ struct ResultOverlayView: View {
     let newlyEarnedBadges: Set<RoadBadgeKind>
     let collectedSouvenir: RooBallsSouvenirDefinition?
     let souvenirCount: Int
+    let nextActionTitle: String
     let onNext: (() -> Void)?
     let onRetry: () -> Void
     let onMap: () -> Void
+
+    init(
+        result: GameResult,
+        level: LevelDefinition,
+        earnedBadges: Set<RoadBadgeKind>,
+        newlyEarnedBadges: Set<RoadBadgeKind>,
+        collectedSouvenir: RooBallsSouvenirDefinition?,
+        souvenirCount: Int,
+        nextActionTitle: String = "前往下一關",
+        onNext: (() -> Void)?,
+        onRetry: @escaping () -> Void,
+        onMap: @escaping () -> Void
+    ) {
+        self.result = result
+        self.level = level
+        self.earnedBadges = earnedBadges
+        self.newlyEarnedBadges = newlyEarnedBadges
+        self.collectedSouvenir = collectedSouvenir
+        self.souvenirCount = souvenirCount
+        self.nextActionTitle = nextActionTitle
+        self.onNext = onNext
+        self.onRetry = onRetry
+        self.onMap = onMap
+    }
 
     var body: some View {
         ZStack {
@@ -185,7 +210,7 @@ struct ResultOverlayView: View {
         VStack(spacing: 12) {
             if result.isCleared, let onNext {
                 Button(action: onNext) {
-                    Label("前往下一關", systemImage: "arrow.right")
+                    Label(nextActionTitle, systemImage: "arrow.right")
                 }
                 .buttonStyle(ArcadePrimaryButtonStyle())
 

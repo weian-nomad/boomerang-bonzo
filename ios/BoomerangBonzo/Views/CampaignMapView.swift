@@ -3,7 +3,9 @@ import SwiftUI
 struct CampaignMapView: View {
     let progress: CampaignProgress
     let profile: PlayerProfile
+    let hasFullTourAccess: Bool
     let onSelect: (LevelDefinition) -> Void
+    let onOpenFullTour: () -> Void
     let onOpenCollection: () -> Void
     let onOpenFieldGuide: () -> Void
     let onOpenLoadout: () -> Void
@@ -58,7 +60,13 @@ struct CampaignMapView: View {
     private var header: some View {
         SunsetGlassPanel {
             VStack(alignment: .leading, spacing: 14) {
-                LocalModeBadge()
+                HStack(spacing: 10) {
+                    LocalModeBadge()
+
+                    Spacer(minLength: 0)
+
+                    fullTourStatus
+                }
 
                 if progress.unlockedCosmetics.contains(.trueBonzoFrame) {
                     Label("TRUE BONZO・162／162", systemImage: "crown.fill")
@@ -83,7 +91,11 @@ struct CampaignMapView: View {
                         .tracking(-0.7)
                         .accessibilityAddTraits(.isHeader)
 
-                    Text("九章公路。五十四關。鏢會回來，進度不會上網。")
+                    Text(
+                        hasFullTourAccess
+                            ? "九章公路。五十四關。購買後完全離線遊玩。"
+                            : "前 12 關免費。喜歡手感，再一次解鎖完整巡迴。"
+                    )
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
                         .foregroundStyle(BonzoViewTheme.mutedPaper)
                         .fixedSize(horizontal: false, vertical: true)
@@ -119,6 +131,37 @@ struct CampaignMapView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var fullTourStatus: some View {
+        if hasFullTourAccess {
+            Label("完整巡迴", systemImage: "checkmark.seal.fill")
+                .font(.system(size: 12, weight: .black, design: .rounded))
+                .foregroundStyle(BonzoViewTheme.amber)
+                .padding(.horizontal, 11)
+                .frame(minHeight: 34)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(BonzoViewTheme.ink.opacity(0.42))
+                )
+                .accessibilityLabel("完整澳洲巡迴已解鎖")
+        } else {
+            Button(action: onOpenFullTour) {
+                Label("完整巡迴", systemImage: "map.fill")
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.ink)
+                    .padding(.horizontal, 11)
+                    .frame(minHeight: 34)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(BonzoViewTheme.amber)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("full-tour-map-button")
+            .accessibilityHint("查看一次購買永久解鎖的內容")
         }
     }
 
@@ -290,33 +333,46 @@ struct CampaignMapView: View {
         _ chapter: CampaignChapter,
         index: Int
     ) -> some View {
-        let unlocked = isChapterUnlocked(chapter)
+        let progressUnlocked = isChapterProgressUnlocked(chapter)
+        let purchaseLocked = !FullTourAccessPolicy.canAccessChapter(
+            chapter.rawValue,
+            hasFullTour: hasFullTourAccess
+        )
+        let unlocked = progressUnlocked && !purchaseLocked
         let completed = isChapterCompleted(chapter)
         let leading = chapterIsLeading(index)
 
         VStack(spacing: 10) {
             Button {
-                expandedChapter = chapter
+                if purchaseLocked {
+                    onOpenFullTour()
+                } else if progressUnlocked {
+                    expandedChapter = chapter
+                }
             } label: {
                 ChapterMapMarker(
                     chapter: chapter,
                     isLeading: leading,
                     isUnlocked: unlocked,
+                    isPurchaseLocked: purchaseLocked,
                     isCompleted: completed,
                     isExpanded: expandedChapter == chapter
                 )
             }
             .buttonStyle(.plain)
-            .disabled(!unlocked)
+            .disabled(!progressUnlocked && !purchaseLocked)
             .accessibilityLabel(chapterAccessibilityLabel(
                 chapter,
                 unlocked: unlocked,
+                purchaseLocked: purchaseLocked,
                 completed: completed
             ))
             .accessibilityHint(
-                unlocked
-                    ? "展開本章六個關卡"
-                    : "先通過上一章 Boss"
+                purchaseLocked
+                    ? "查看完整澳洲巡迴"
+                    : unlocked
+                        ? "展開本章六個關卡"
+                        : "先通過上一章 Boss"
             )
 
             if expandedChapter == chapter, unlocked {
@@ -354,7 +410,13 @@ struct CampaignMapView: View {
     }
 
     private var latestUnlockedChapter: CampaignChapter {
-        CampaignChapter.allCases.last(where: isChapterUnlocked)
+        CampaignChapter.allCases.last {
+            isChapterProgressUnlocked($0)
+                && FullTourAccessPolicy.canAccessChapter(
+                    $0.rawValue,
+                    hasFullTour: hasFullTourAccess
+                )
+        }
             ?? .newSouthWales
     }
 
@@ -366,7 +428,9 @@ struct CampaignMapView: View {
         [true, false, true, false, false, true, false, true, false][index]
     }
 
-    private func isChapterUnlocked(_ chapter: CampaignChapter) -> Bool {
+    private func isChapterProgressUnlocked(
+        _ chapter: CampaignChapter
+    ) -> Bool {
         if chapter == .newSouthWales {
             return true
         }
@@ -385,8 +449,12 @@ struct CampaignMapView: View {
     private func chapterAccessibilityLabel(
         _ chapter: CampaignChapter,
         unlocked: Bool,
+        purchaseLocked: Bool,
         completed: Bool
     ) -> String {
+        if purchaseLocked {
+            return "第 \(chapter.rawValue) 章，\(chapter.name)，屬於完整澳洲巡迴"
+        }
         if completed {
             return "第 \(chapter.rawValue) 章，\(chapter.name)，已通過並取得章印"
         }
@@ -401,6 +469,7 @@ private struct ChapterMapMarker: View {
     let chapter: CampaignChapter
     let isLeading: Bool
     let isUnlocked: Bool
+    let isPurchaseLocked: Bool
     let isCompleted: Bool
     let isExpanded: Bool
 
@@ -437,7 +506,15 @@ private struct ChapterMapMarker: View {
                     )
                     .rotationEffect(.degrees(-30))
 
-                if isCompleted {
+                if isPurchaseLocked {
+                    VStack(spacing: 1) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 20, weight: .black))
+                        Text("FULL")
+                            .font(.system(size: 8, weight: .black, design: .rounded))
+                    }
+                    .foregroundStyle(BonzoViewTheme.amber)
+                } else if isCompleted {
                     VStack(spacing: 0) {
                         Image(systemName: "seal.fill")
                             .font(.system(size: 25, weight: .black))
@@ -482,7 +559,13 @@ private struct ChapterMapMarker: View {
                 .foregroundStyle(BonzoViewTheme.paper)
                 .multilineTextAlignment(isLeading ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(isCompleted ? "章印已蓋" : isUnlocked ? "點一下展開" : "公路未開")
+            Text(
+                isPurchaseLocked
+                    ? "完整巡迴內容"
+                    : isCompleted
+                        ? "章印已蓋"
+                        : isUnlocked ? "點一下展開" : "公路未開"
+            )
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
                 .foregroundStyle(BonzoViewTheme.mutedPaper)
         }
@@ -745,11 +828,15 @@ private struct PrivacyPolicyView: View {
 
                     policySection(
                         title: "這款遊戲不收集資料",
-                        body: "沒有帳號、廣告、分析、追蹤、藍牙、區網或雲端同步。遊玩資料不會傳出裝置。"
+                        body: "沒有帳號、廣告、分析、追蹤、藍牙、區網或雲端同步。開發者不會收到遊玩資料或付款資料。"
                     )
                     policySection(
                         title: "進度只留在本機",
                         body: "關卡、道路徽章、最佳分數、袋鼠蛋蛋開瓶器收藏、迴力鏢裝備、特技紀錄與設定，都存於這台 iPhone 的 App 儲存空間。移除 App 時，這些資料也會一併移除。"
+                    )
+                    policySection(
+                        title: "購買由 App Store 處理",
+                        body: "購買、恢復、退款與家庭共享由 Apple 處理。App 只在 Keychain 保存最小化的已驗證解鎖狀態，讓購買後能離線遊玩；重新安裝或換機時可使用「恢復購買」重新核對。"
                     )
                     policySection(
                         title: "需要聯絡",

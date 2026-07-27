@@ -2,16 +2,22 @@ import SwiftUI
 
 struct GameSettingsView: View {
     @State private var settings: GameSettings
+    let hasFullTourAccess: Bool
     let onSave: (GameSettings) -> Void
+    let onOpenFullTour: () -> Void
     let onClose: () -> Void
 
     init(
         settings: GameSettings,
+        hasFullTourAccess: Bool,
         onSave: @escaping (GameSettings) -> Void,
+        onOpenFullTour: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
         _settings = State(initialValue: settings)
+        self.hasFullTourAccess = hasFullTourAccess
         self.onSave = onSave
+        self.onOpenFullTour = onOpenFullTour
         self.onClose = onClose
     }
 
@@ -73,6 +79,38 @@ struct GameSettingsView: View {
                                 title: "音樂",
                                 value: $settings.musicVolume
                             )
+                        }
+                    }
+
+                    SunsetGlassPanel {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("完整澳洲巡迴")
+                                .font(.system(size: 18, weight: .black, design: .rounded))
+                                .foregroundStyle(BonzoViewTheme.paper)
+
+                            Text(
+                                hasFullTourAccess
+                                    ? "已永久解鎖。購買後全部內容可離線遊玩。"
+                                    : "查看第 3–9 章、進階迴力鏢與終局模式；也可在下一頁恢復購買。"
+                            )
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(BonzoViewTheme.mutedPaper)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                            if hasFullTourAccess {
+                                Label("完整巡迴已解鎖", systemImage: "checkmark.seal.fill")
+                                    .font(.system(size: 15, weight: .black, design: .rounded))
+                                    .foregroundStyle(BonzoViewTheme.amber)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            } else {
+                                Button {
+                                    onSave(settings)
+                                    onOpenFullTour()
+                                } label: {
+                                    Label("查看完整巡迴", systemImage: "map.fill")
+                                }
+                                .buttonStyle(ArcadeSecondaryButtonStyle())
+                            }
                         }
                     }
 

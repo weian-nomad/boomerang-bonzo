@@ -8,7 +8,7 @@
 - Build a polished, mobile-first, one-finger arcade game. Native iOS is a
   nine-chapter, 54-level Australia tour; the hosted Web demo remains the
   original five-level edition unless the user explicitly asks to update it.
-- Keep V2 fully single-player. Campaign progress stays on the device, and the game must reopen offline after its first complete load.
+- Keep V2 fully single-player. Campaign progress stays on the device. Purchase and restore may use Apple StoreKit; after a verified unlock, every game mode and level must remain playable offline.
 - Keep the treatment obviously fictional and playful. Cartoon animals bounce away with stars and return; no blood, pain, or realistic injury.
 
 ## Source Of Truth
@@ -33,7 +33,11 @@
   is protected, scenery, a hint, or paired with a separate mechanism target.
 - Roo Balls are non-consumable souvenir bottle-opener collectibles sourced
   from a Roadhouse rack or competition bag, never from an animal's body.
-- Do not add paid mechanics, dark patterns, ad tracking, or external data collection without explicit approval.
+- The approved commercial model is fixed: levels 1–12 are free, and one
+  non-consumable IAP permanently unlocks the full tour. Do not add any other
+  paid mechanic, subscription, chapter sale, currency, revive, discount timer,
+  ad tracking, dark pattern, or external data collection without new explicit
+  approval.
 - Do not add Bluetooth, same-Wi-Fi play, multiplayer, accounts, cloud sync, or network-dependent gameplay.
 - Keep hosted configuration secret-free. Runtime credentials, if ever introduced, stay outside Git.
 - Public deployment must follow the Sites version and deployment flow.
@@ -73,5 +77,6 @@
   Rodeo Run, Boss Rush, 27 non-consumable Roo Balls collectibles, 162 road
   badges, and three sidegrade boomerangs work offline with one finger; old
   levels 1–5 migrate without losing earned progress; build and tests pass; and
-  the current build is installed on the requested test iPhone. Do not deploy
-  Sites for native-only changes.
+  StoreKit purchase, cancel, pending, restore, refund, family sharing and
+  offline entitlement paths are tested; the current build is installed on the
+  requested test iPhone. Do not deploy Sites for native-only changes.

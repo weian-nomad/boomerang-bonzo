@@ -13,13 +13,17 @@ struct BonzoRootView: View {
         case briefing
         case playing
         case result
+        case unlockTransition
+        case fullTourPaywall
     }
 
     private let progressStore = CampaignProgressStore()
     private let profileStore = PlayerProfileStore()
     private let settingsStore = GameSettingsStore()
 
+    @StateObject private var fullTourStore = FullTourPurchaseStore()
     @State private var screen: Screen = .map
+    @State private var paywallReturnScreen: Screen = .map
     @State private var progress = CampaignProgressStore().load()
     @State private var profile = PlayerProfileStore().load()
     @State private var settings = GameSettingsStore().load()
@@ -31,6 +35,7 @@ struct BonzoRootView: View {
     @State private var latestEarnedBadges: Set<RoadBadgeKind> = []
     @State private var latestNewBadges: Set<RoadBadgeKind> = []
     @State private var latestCollectedSouvenir: RooBallsSouvenirDefinition?
+    @State private var shouldShowLevelTwelveTransition = false
 
     var body: some View {
         Group {
@@ -39,7 +44,7 @@ struct BonzoRootView: View {
                 mapScreen
             case .collection:
                 RooBallsCollectionView(
-                    profile: profile,
+                    profile: effectiveProfile,
                     onClose: {
                         screen = .map
                     }
@@ -50,9 +55,13 @@ struct BonzoRootView: View {
                 }
             case .loadout:
                 BoomerangLoadoutView(
-                    profile: profile,
+                    profile: effectiveProfile,
                     campaign: progress,
+                    hasFullTourAccess: fullTourStore.isFullTourUnlocked,
                     onEquip: equipBoomerang,
+                    onOpenFullTour: {
+                        presentFullTourPaywall(returningTo: .loadout)
+                    },
                     onClose: {
                         screen = .map
                     }
@@ -60,7 +69,11 @@ struct BonzoRootView: View {
             case .settings:
                 GameSettingsView(
                     settings: settings,
+                    hasFullTourAccess: fullTourStore.isFullTourUnlocked,
                     onSave: saveSettings,
+                    onOpenFullTour: {
+                        presentFullTourPaywall(returningTo: .settings)
+                    },
                     onClose: {
                         screen = .map
                     }
@@ -68,8 +81,12 @@ struct BonzoRootView: View {
             case .bonusModes:
                 BonusModesView(
                     campaign: progress,
-                    profile: profile,
+                    profile: effectiveProfile,
+                    hasFullTourAccess: fullTourStore.isFullTourUnlocked,
                     onSelect: startBonusRun,
+                    onOpenFullTour: {
+                        presentFullTourPaywall(returningTo: .bonusModes)
+                    },
                     onClose: {
                         screen = .map
                     }
@@ -78,8 +95,12 @@ struct BonzoRootView: View {
                 LevelBriefingView(
                     level: activeLevel,
                     record: progress.record(for: activeLevel.id),
-                    equippedBoomerang: profile.equippedBoomerang,
+                    equippedBoomerang: effectiveBoomerangID,
                     onStart: {
+                        guard canAccess(activeLevel) else {
+                            presentFullTourPaywall(returningTo: .map)
+                            return
+                        }
                         activeRun = .campaign(activeLevel)
                         screen = .playing
                     },
@@ -91,21 +112,32 @@ struct BonzoRootView: View {
                 GameHostView(
                     level: activeLevel,
                     run: activeRun,
-                    boomerangID: profile.equippedBoomerang,
+                    boomerangID: effectiveBoomerangID,
                     boomerangStats: TourBoomerangCatalog
-                        .definition(for: profile.equippedBoomerang)
+                        .definition(for: effectiveBoomerangID)
                         .stats,
                     settings: effectiveGameSettings,
                     collectedSouvenirs: profile.collectedSouvenirs,
                     roadBadgeCount: progress.earnedBadgeCount,
                     onFinish: handleResult,
                     onExit: {
-                        screen = isCampaignRun ? .map : .bonusModes
+                        if isCampaignRun {
+                            leaveCampaignResultForMap()
+                        } else {
+                            screen = .bonusModes
+                        }
                     }
                 )
                 .id(runIdentity)
             case .result:
                 resultScreen
+            case .unlockTransition:
+                PostLevelTwelveUnlockTransitionView {
+                    shouldShowLevelTwelveTransition = false
+                    presentFullTourPaywall(returningTo: .map)
+                }
+            case .fullTourPaywall:
+                fullTourPaywall
             }
         }
         .animation(
@@ -115,6 +147,9 @@ struct BonzoRootView: View {
             value: screen
         )
         .statusBarHidden(true)
+        .task {
+            fullTourStore.start()
+        }
     }
 
     @ViewBuilder
@@ -130,12 +165,16 @@ struct BonzoRootView: View {
                         newlyEarnedBadges: latestNewBadges,
                         collectedSouvenir: latestCollectedSouvenir,
                         souvenirCount: profile.souvenirCount,
+                        nextActionTitle: activeLevel.id == 12
+                            && !fullTourStore.isFullTourUnlocked
+                            ? "前往下一站"
+                            : "前往下一關",
                         onNext: nextAction,
                         onRetry: {
                             screen = .playing
                         },
                         onMap: {
-                            screen = .map
+                            leaveCampaignResultForMap()
                         }
                     )
                 } else {
@@ -162,11 +201,19 @@ struct BonzoRootView: View {
     private var mapScreen: some View {
         CampaignMapView(
             progress: progress,
-            profile: profile,
+            profile: effectiveProfile,
+            hasFullTourAccess: fullTourStore.isFullTourUnlocked,
             onSelect: { level in
+                guard canAccess(level) else {
+                    presentFullTourPaywall(returningTo: .map)
+                    return
+                }
                 activeLevel = level
                 activeRun = .campaign(level)
                 screen = .briefing
+            },
+            onOpenFullTour: {
+                presentFullTourPaywall(returningTo: .map)
             },
             onOpenCollection: {
                 screen = .collection
@@ -187,13 +234,31 @@ struct BonzoRootView: View {
     }
 
     private var nextAction: (() -> Void)? {
-        guard
-            latestResult?.isCleared == true,
-            let next = LevelDefinition.level(id: activeLevel.id + 1)
-        else {
+        guard latestResult?.isCleared == true else {
             return nil
         }
+
+        if activeLevel.id == FullTourAccessPolicy.freeLevelRange.upperBound,
+           !fullTourStore.isFullTourUnlocked {
+            return {
+                latestResult = nil
+                if shouldShowLevelTwelveTransition {
+                    screen = .unlockTransition
+                } else {
+                    presentFullTourPaywall(returningTo: .map)
+                }
+            }
+        }
+
+        guard let next = LevelDefinition.level(id: activeLevel.id + 1) else {
+            return nil
+        }
+
         return {
+            guard canAccess(next) else {
+                presentFullTourPaywall(returningTo: .map)
+                return
+            }
             activeLevel = next
             activeRun = .campaign(next)
             latestResult = nil
@@ -206,6 +271,9 @@ struct BonzoRootView: View {
 
         switch activeRun.kind {
         case .campaign:
+            let wasCompleted = progress
+                .record(for: result.levelID)
+                .isCompleted
             collectSouvenirs(from: result)
             let previousBadges = progress
                 .record(for: result.levelID)
@@ -224,6 +292,12 @@ struct BonzoRootView: View {
             latestNewBadges = latestEarnedBadges.subtracting(
                 previousBadges
             )
+            if result.levelID == FullTourAccessPolicy.freeLevelRange.upperBound,
+               result.isCleared,
+               !wasCompleted,
+               !fullTourStore.isFullTourUnlocked {
+                shouldShowLevelTwelveTransition = true
+            }
         case let .stunt(stuntID):
             updateBonusRecord(key: stuntID.rawValue, result: result)
         case .rodeo:
@@ -261,6 +335,21 @@ struct BonzoRootView: View {
         return effective
     }
 
+    private var effectiveBoomerangID: TourBoomerangID {
+        FullTourAccessPolicy.canAccessBoomerang(
+            unlockChapter: profile.equippedBoomerang.unlockChapter,
+            hasFullTour: fullTourStore.isFullTourUnlocked
+        )
+            ? profile.equippedBoomerang
+            : .redgumClassic
+    }
+
+    private var effectiveProfile: PlayerProfile {
+        var effective = profile
+        effective.equippedBoomerang = effectiveBoomerangID
+        return effective
+    }
+
     private var runIdentity: String {
         switch activeRun.kind {
         case let .campaign(levelID): "campaign-\(levelID)"
@@ -271,6 +360,11 @@ struct BonzoRootView: View {
     }
 
     private func startBonusRun(_ run: GameRunDefinition) {
+        guard canAccess(run) else {
+            presentFullTourPaywall(returningTo: .bonusModes)
+            return
+        }
+
         activeRun = run
         switch run.kind {
         case let .stunt(id):
@@ -291,6 +385,14 @@ struct BonzoRootView: View {
     }
 
     private func equipBoomerang(_ id: TourBoomerangID) {
+        guard FullTourAccessPolicy.canAccessBoomerang(
+            unlockChapter: id.unlockChapter,
+            hasFullTour: fullTourStore.isFullTourUnlocked
+        ) else {
+            presentFullTourPaywall(returningTo: .loadout)
+            return
+        }
+
         var updated = profile
         guard updated.equip(id, campaign: progress) else { return }
         profile = updated
@@ -300,6 +402,92 @@ struct BonzoRootView: View {
     private func saveSettings(_ updated: GameSettings) {
         settings = updated
         settingsStore.save(updated)
+    }
+
+    private var fullTourPaywall: some View {
+        FullTourPaywallView(
+            displayPrice: fullTourStore.displayPrice,
+            isLoadingProduct: fullTourStore.phase == .loadingProduct,
+            isPurchasing: fullTourStore.phase == .purchasing,
+            isRestoring: fullTourStore.phase == .restoring,
+            isPending: fullTourStore.phase == .pending,
+            errorMessage: fullTourStore.lastIssue?.message,
+            onPurchase: {
+                Task {
+                    await fullTourStore.purchase()
+                    if fullTourStore.isFullTourUnlocked {
+                        screen = paywallReturnScreen
+                    }
+                }
+            },
+            onDismiss: {
+                fullTourStore.clearTransientStatus()
+                screen = paywallReturnScreen
+            },
+            onRestore: {
+                Task {
+                    await fullTourStore.restorePurchases()
+                    if fullTourStore.isFullTourUnlocked {
+                        screen = paywallReturnScreen
+                    }
+                }
+            },
+            onRetryProduct: {
+                Task {
+                    await fullTourStore.retryLoadingProduct()
+                }
+            }
+        )
+        .task {
+            if fullTourStore.displayPrice == nil {
+                await fullTourStore.retryLoadingProduct()
+            }
+        }
+    }
+
+    private func presentFullTourPaywall(returningTo screen: Screen) {
+        guard !fullTourStore.isFullTourUnlocked else {
+            self.screen = screen
+            return
+        }
+        paywallReturnScreen = screen
+        fullTourStore.clearTransientStatus()
+        self.screen = .fullTourPaywall
+    }
+
+    private func leaveCampaignResultForMap() {
+        if shouldShowLevelTwelveTransition,
+           !fullTourStore.isFullTourUnlocked {
+            screen = .unlockTransition
+        } else {
+            screen = .map
+        }
+    }
+
+    private func canAccess(_ level: LevelDefinition) -> Bool {
+        FullTourAccessPolicy.canAccessCampaignLevel(
+            level.id,
+            hasFullTour: fullTourStore.isFullTourUnlocked
+        )
+    }
+
+    private func canAccess(_ run: GameRunDefinition) -> Bool {
+        switch run.kind {
+        case let .campaign(levelID):
+            return FullTourAccessPolicy.canAccessCampaignLevel(
+                levelID,
+                hasFullTour: fullTourStore.isFullTourUnlocked
+            )
+        case let .stunt(stuntID):
+            return FullTourAccessPolicy.canAccessStunt(
+                chapter: StuntCatalog.definition(for: stuntID).chapter,
+                hasFullTour: fullTourStore.isFullTourUnlocked
+            )
+        case .rodeo, .bossRush:
+            return FullTourAccessPolicy.canAccessEndgame(
+                hasFullTour: fullTourStore.isFullTourUnlocked
+            )
+        }
     }
 
     private func collectSouvenirs(from result: GameResult) {

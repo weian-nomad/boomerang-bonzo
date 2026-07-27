@@ -24,10 +24,20 @@
 - 命中分數先留在本鏢；接住才入帳，漏接只丟掉這一鏢，不扣命也不重開整關
 - Frenzy 滿格後由玩家啟動，六秒飛行時間內鏢更快、目標稍慢、得分加倍
 - 27 個「袋鼠蛋蛋／Roo Balls」是金色澳洲紀念品開瓶器；出程開架、回程穿過、成功接鏢後才收藏
-- 三支迴力鏢都是章節解鎖的側向選擇，沒有稀有度、貨幣、升級、內購或每日任務
+- 三支迴力鏢都是側向選擇，沒有稀有度、貨幣、升級或每日任務
 - 關卡、徽章、收藏、設定與最佳成績只存在這台裝置
 
 所有可命中的動物都穿著明顯競技護具。演出只有轉圈、星星、護具彈開與向玩家敬禮；沒有血、傷口或寫實傷害。
+
+## 免費試玩與完整巡迴
+
+App 免費下載，前 12 關、兩章、兩場 Boss 與四個特技關可永久遊玩。完成第 12 關的勝利與收藏結算後，才會展開完整巡迴說明。
+
+完整澳洲巡迴只有一個非消耗型 App 內購買：澳洲基準價 A$7.99，一次購買，永久解鎖第 3–9 章、42 個主關、14 個進階特技、Hooktail、Ironbark、Rodeo Run、Boss Rush 與其餘 21 個紀念品。實際幣別與價格一律由 App Store 顯示，不在介面寫死。
+
+![完整澳洲巡迴 StoreKit 購買頁](docs/screenshots/full-tour-paywall.png)
+
+沒有訂閱、廣告、付費復活、章節拆售、第二貨幣、限時折扣或豪華版。
 
 ## 九章澳洲公路
 
@@ -45,7 +55,7 @@
 
 ## 單機就是單機
 
-本專案沒有藍牙、同 Wi-Fi 連線、多人模式、帳號、雲端同步、廣告追蹤或分析工具。原生版不需要網路；Web demo 完整載入一次後可離線重開。
+本專案沒有藍牙、同 Wi-Fi 連線、多人模式、帳號、雲端同步、廣告追蹤或分析工具。第一次購買、恢復購買與新裝置同步需要連上 App Store；成功解鎖後，全部遊戲內容都在 App 本體，不需要自家伺服器或關卡下載。Web demo 完整載入一次後可離線重開。
 
 ## iOS 原生版
 
@@ -99,7 +109,10 @@ Web 驗證仍包含原本五關規則、本機存檔、離線外殼與輸出 HTM
 
 - `ios/BoomerangBonzo/Game/`：原生 SpriteKit 遊戲場景
 - `ios/BoomerangBonzo/Model/`：54 關規則、道路徽章、27 個收藏、三支側向鏢與本機存檔
+- `ios/BoomerangBonzo/Commerce/`：StoreKit 2 永久解鎖、交易驗證與 Keychain 離線憑證
 - `ios/BoomerangBonzo/Views/`：SwiftUI 關卡地圖、說明與結算介面
+- `ios/BoomerangBonzoUITests/`：從地圖開啟完整巡迴並驗證 StoreKit 動態價格
+- `ios/Configuration.storekit`：本機購買、取消、待處理、恢復與家庭共享測試商品
 - `ios/BoomerangBonzo/PrivacyInfo.xcprivacy`：本機存檔用途與零資料收集聲明
 - `ios/project.yml`：XcodeGen 專案設定
 - `app/BoomerangGameV2.tsx`：Web 遊戲循環、輸入、碰撞、音效與 Canvas 美術

@@ -3,7 +3,9 @@ import SwiftUI
 struct BoomerangLoadoutView: View {
     let profile: PlayerProfile
     let campaign: CampaignProgress
+    let hasFullTourAccess: Bool
     let onEquip: (TourBoomerangID) -> Void
+    let onOpenFullTour: () -> Void
     let onClose: () -> Void
 
     var body: some View {
@@ -46,11 +48,17 @@ struct BoomerangLoadoutView: View {
     private func loadoutCard(
         _ definition: TourBoomerangDefinition
     ) -> some View {
-        let unlocked = profile.isBoomerangUnlocked(
+        let progressUnlocked = profile.isBoomerangUnlocked(
             definition.id,
             campaign: campaign
         )
-        let equipped = profile.equippedBoomerang == definition.id
+        let purchaseLocked = !FullTourAccessPolicy.canAccessBoomerang(
+            unlockChapter: definition.id.unlockChapter,
+            hasFullTour: hasFullTourAccess
+        )
+        let unlocked = progressUnlocked && !purchaseLocked
+        let equipped = unlocked
+            && profile.equippedBoomerang == definition.id
 
         return SunsetGlassPanel {
             VStack(alignment: .leading, spacing: 15) {
@@ -89,6 +97,11 @@ struct BoomerangLoadoutView: View {
                         .foregroundStyle(BonzoViewTheme.amber)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .accessibilityAddTraits(.isSelected)
+                } else if purchaseLocked {
+                    Button(action: onOpenFullTour) {
+                        Label("完整巡迴解鎖", systemImage: "lock.open.fill")
+                    }
+                    .buttonStyle(ArcadePrimaryButtonStyle())
                 } else if unlocked {
                     Button {
                         onEquip(definition.id)

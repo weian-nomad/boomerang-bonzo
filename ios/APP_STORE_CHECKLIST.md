@@ -58,7 +58,8 @@ Apple 參考：
 - [ ] 逐一檢查 app、套件與 build dependencies；沒有 analytics、廣告、
       crash upload、追蹤、帳號、遠端設定或其他會把資料送出裝置的 SDK。
 - [ ] 遊戲進度與設定只存裝置本機，不同步到伺服器，也不包含可識別個人的資料。
-- [ ] Network Instruments 或代理檢查未發現非預期連線。
+- [ ] Network Instruments 或代理檢查只有玩家主動購買、恢復或 App Store
+      核對所需的 Apple 連線，沒有自家後端或非預期第三方連線。
 - [ ] App Store Connect 的 App Privacy 只有在上述條件成立時，選擇
       「No, we do not collect data from this app」。
 - [ ] 沒有追蹤時，不加入 ATT prompt、IDFA 存取或廣告識別用途說明。
@@ -70,12 +71,42 @@ Apple 參考：
       required-reason API，補齊正確的 `PrivacyInfo.xcprivacy` 與理由；
       不複製無關理由。
 - [ ] Privacy label、Privacy Policy、review notes 與候選 binary 的行為一致。
+- [ ] Privacy Policy 說明 StoreKit 由 Apple 處理，開發者不取得付款資料；
+      Keychain 只保存最小化的已驗證離線解鎖狀態。
 
 Apple 參考：
 [Manage app privacy](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/)、
 [App Review Guidelines 5.1](https://developer.apple.com/app-store/review/guidelines/#privacy)。
 
-## 5. Age Rating 與內容
+## 5. Non-Consumable 完整巡迴
+
+- [ ] Account Holder 已接受 Paid Apps Agreement，銀行與稅務資料狀態可販售。
+- [ ] 商品類型為 Non-Consumable；Reference Name 是
+      `Full Australia Tour Unlock`，Product ID 是
+      `com.nomadsustaintech.boomerangbonzo.fulltour`。
+- [ ] Australia 是基準地區，基準價為 A$7.99；其餘地區使用 Apple 等值價格，
+      App 內只顯示 `Product.displayPrice`，不寫死幣別或金額。
+- [ ] 繁中與英文 display name、description 已完成；販售地區與稅務分類正確。
+- [ ] Family Sharing 已開啟，並已理解開啟後不能關閉。
+- [ ] App Review Screenshot 使用候選 build 的實際付費頁，不含測試價格、
+      Sandbox 帳號或個資。
+- [ ] 免費內容固定為第 1–12 關、兩章、兩場 Boss、四個特技與六個收藏；
+      關閉付費頁後仍可永久重玩。
+- [ ] 付費內容固定為第 3–9 章、42 個主關、七場 Boss、14 個特技、兩支
+      進階鏢、21 個收藏、Rodeo Run 與 Boss Rush。
+- [ ] 沒有訂閱、逐章販售、付費復活、第二貨幣、倒數、假折扣或額外版本。
+- [ ] 第 12 關先完成勝利、徽章與收藏結算，再播轉場與付費頁；付費頁關閉後
+      回地圖，不在每次啟動時主動彈出。
+- [ ] 第一個 Non-Consumable 與新的 app version、build 及同一份 submission
+      一起送審；商品未達 Ready to Submit 前不送出。
+
+Apple 參考：
+[In-App Purchase types](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-types/)、
+[Set a price](https://developer.apple.com/help/app-store-connect/manage-in-app-purchases/set-a-price-for-an-in-app-purchase/)、
+[Family Sharing](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/turn-on-family-sharing-for-in-app-purchases/)、
+[Submit an In-App Purchase](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)。
+
+## 6. Age Rating 與內容
 
 - [ ] 在 App Store Connect 完整回答最新 Age Rating questionnaire；不自行先寫
       一個預期級別當作結果。
@@ -94,7 +125,7 @@ Apple 參考：
 Apple 參考：
 [Set an app age rating](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating)。
 
-## 6. Product Page Metadata
+## 7. Product Page Metadata
 
 - [ ] Primary language 與主要市場一致；繁中 localization 已完整填寫。
 - [ ] App name 不超過 30 字元；subtitle 不超過 30 字元。
@@ -104,6 +135,8 @@ Apple 參考：
       subcategory，不為曝光硬塞無關分類。
 - [ ] Description 說清楚單機、拖曳丟鏢、接鏢、關卡與卡通演出；不暗示
       multiplayer、雲端存檔、藍牙或區網連線。
+- [ ] Description 與 screenshots 清楚揭露第 13–54 關等內容需要一次性 App
+      內購買，不把付費內容寫成免費內含。
 - [ ] Support URL 可公開開啟，包含真實可用的聯絡方式。
 - [ ] Privacy Policy URL 可公開開啟，內容與 App Privacy 回答一致。
 - [ ] Copyright、SKU、Content Rights、價格、供應地區與 DSA trader status
@@ -116,7 +149,7 @@ Apple 參考：
 [Platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information)、
 [Required properties](https://developer.apple.com/help/app-store-connect/reference/app-information/required-localizable-and-editable-properties/)。
 
-## 7. TestFlight 與候選版本驗證
+## 8. TestFlight、Sandbox 與候選版本驗證
 
 - [ ] Upload 後等待 build processing 完成，檢查 processing warning、export
       compliance 與 app icon。
@@ -127,7 +160,14 @@ Apple 參考：
       中斷後回前景與來電／鎖屏情境。
 - [ ] 每一關都能開始、結束、重試與解鎖；本機存檔重開後仍正確，壞存檔能回復
       預設值。
-- [ ] 無網路模式可完整遊玩，不顯示無關錯誤或無限 loading。
+- [ ] StoreKit Configuration、Sandbox 與 TestFlight 各至少完成一次真實購買；
+      覆蓋成功、使用者取消、失敗、Ask to Buy／pending、恢復購買與退款／撤銷。
+- [ ] `Transaction.currentEntitlements` 啟動核對、`Transaction.updates` 監聽、
+      verified-only、`finish()` 與 `AppStore.sync()` 都已實際驗證。
+- [ ] 未購買時，無網路仍可重玩前 12 關；已驗證購買後，無網路可完整遊玩，
+      不顯示無限 loading。購買或恢復離線時提供可行動的錯誤。
+- [ ] 重新安裝、新裝置與家庭成員各完成一次恢復或家庭共享同步；進度仍各自
+      保存在裝置上。
 - [ ] VoiceOver 能辨識主要按鈕與結果；減少動態效果設定不影響可玩性。
 - [ ] 收集並處理 crash、hang、耗電、過熱、掉幀與 tester screenshot feedback。
 - [ ] External testing 如有需要，另備 TestFlight Beta App Review 資訊；不要把
@@ -138,14 +178,17 @@ Apple 參考：
 Apple 參考：
 [TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview)。
 
-## 8. App Review Information 與 Notes
+## 9. App Review Information 與 Notes
 
 - [ ] Review contact 的姓名、電話與 email 可在審查期間聯絡。
 - [ ] App 不需登入，因此不填虛構 demo account。
-- [ ] Review notes 明確寫：原生、單機、離線、無廣告、無購買、無帳號、
-      無資料收集。
+- [ ] Review notes 明確寫：原生、單機、前 12 關免費、一個 Non-Consumable、
+      購買後離線、無廣告、無帳號、無開發者資料收集。
+- [ ] 寫明地圖右上角與設定可直接開啟付費頁；第 12 關付費牆只在完整勝利
+      結算與塔斯馬尼亞轉場後顯示。
 - [ ] 簡述操作：選一關、拖曳後放手、迴力鏢返回時在底部左右滑動 Bonzo 接住。
 - [ ] 說明進度只存在裝置本機；移除 app 會移除該裝置的進度。
+- [ ] 提供 Product ID、免費／付費內容清單、恢復購買位置與 Sandbox 可見路徑。
 - [ ] 說明只有穿競技護具的虛構玩具感動物可命中；其他動物是保護、提示、
       景觀或搭配獨立機關靶。命中只有星星、護具彈開與敬禮。
 - [ ] 說明袋鼠蛋蛋是從 Roadhouse 架或腰側競技袋取得的不可消耗開瓶器
@@ -166,4 +209,6 @@ Apple 參考：
 - [ ] Critical crash、資料遺失、無法結算、無法解鎖與阻斷式 UI 問題均為零。
 - [ ] App Store Connect 的 privacy、age rating、screenshots、metadata、build
       與 review information 已由第二人覆核。
+- [ ] 第一個 Non-Consumable 已加入同一份 App Review submission，但尚未在
+      Sandbox、TestFlight 與實機驗證前送出。
 - [ ] 發行方式與 availability 已選定，且仍保留可撤回候選 build 的操作空間。

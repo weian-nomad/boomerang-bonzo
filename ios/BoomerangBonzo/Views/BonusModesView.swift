@@ -3,7 +3,9 @@ import SwiftUI
 struct BonusModesView: View {
     let campaign: CampaignProgress
     let profile: PlayerProfile
+    let hasFullTourAccess: Bool
     let onSelect: (GameRunDefinition) -> Void
+    let onOpenFullTour: () -> Void
     let onClose: () -> Void
 
     var body: some View {
@@ -43,7 +45,12 @@ struct BonusModesView: View {
 
     private var forEachChapter: some View {
         ForEach(1...9, id: \.self) { chapter in
-            let unlocked = campaign.record(for: chapter * 6).stars > 0
+            let progressUnlocked = campaign.record(for: chapter * 6).stars > 0
+            let purchaseLocked = !FullTourAccessPolicy.canAccessStunt(
+                chapter: chapter,
+                hasFullTour: hasFullTourAccess
+            )
+            let unlocked = progressUnlocked && !purchaseLocked
             VStack(alignment: .leading, spacing: 10) {
                 Text("第 \(chapter) 章特技板")
                     .font(.system(size: 18, weight: .black, design: .rounded))
@@ -52,12 +59,20 @@ struct BonusModesView: View {
                 ForEach(StuntCatalog.all.filter { $0.chapter == chapter }) { stunt in
                     let record = profile.stuntRecords[stunt.id.rawValue]
                     Button {
-                        onSelect(.stunt(stunt))
+                        if purchaseLocked {
+                            onOpenFullTour()
+                        } else {
+                            onSelect(.stunt(stunt))
+                        }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: record?.completed == true
-                                  ? "checkmark.seal.fill"
-                                  : unlocked ? "scope" : "lock.fill")
+                            Image(
+                                systemName: purchaseLocked
+                                    ? "lock.fill"
+                                    : record?.completed == true
+                                        ? "checkmark.seal.fill"
+                                        : unlocked ? "scope" : "lock.fill"
+                            )
                                 .font(.system(size: 20, weight: .black))
                                 .foregroundStyle(
                                     record?.completed == true
@@ -70,7 +85,13 @@ struct BonusModesView: View {
                                 Text(stunt.name)
                                     .font(.system(size: 16, weight: .black, design: .rounded))
                                     .foregroundStyle(BonzoViewTheme.paper)
-                                Text(unlocked ? stunt.briefing : "通過本章 Boss 後開放")
+                                Text(
+                                    purchaseLocked
+                                        ? "完整巡迴內容"
+                                        : unlocked
+                                            ? stunt.briefing
+                                            : "通過本章 Boss 後開放"
+                                )
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .foregroundStyle(BonzoViewTheme.mutedPaper)
                                     .lineLimit(2)
@@ -91,7 +112,7 @@ struct BonusModesView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(!unlocked)
+                    .disabled(!progressUnlocked && !purchaseLocked)
                 }
             }
         }
@@ -124,12 +145,24 @@ struct BonusModesView: View {
         record: BonusRunRecord,
         run: GameRunDefinition
     ) -> some View {
-        let unlocked = campaign.record(for: 54).stars > 0
+        let progressUnlocked = campaign.record(for: 54).stars > 0
+        let purchaseLocked = !FullTourAccessPolicy.canAccessEndgame(
+            hasFullTour: hasFullTourAccess
+        )
+        let unlocked = progressUnlocked && !purchaseLocked
         return Button {
-            onSelect(run)
+            if purchaseLocked {
+                onOpenFullTour()
+            } else {
+                onSelect(run)
+            }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: unlocked ? "flag.checkered" : "lock.fill")
+                Image(
+                    systemName: unlocked
+                        ? "flag.checkered"
+                        : "lock.fill"
+                )
                     .font(.system(size: 20, weight: .black))
                     .foregroundStyle(unlocked ? BonzoViewTheme.amber : BonzoViewTheme.mutedPaper)
                     .frame(width: 32)
@@ -138,7 +171,11 @@ struct BonusModesView: View {
                     Text(title)
                         .font(.system(size: 17, weight: .black, design: .rounded))
                         .foregroundStyle(BonzoViewTheme.paper)
-                    Text(unlocked ? subtitle : "通過第 54 關後開放")
+                    Text(
+                        purchaseLocked
+                            ? "完整巡迴內容"
+                            : unlocked ? subtitle : "通過第 54 關後開放"
+                    )
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(BonzoViewTheme.mutedPaper)
                     if record.bestScore > 0 {
@@ -159,7 +196,7 @@ struct BonusModesView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(!unlocked)
+        .disabled(!progressUnlocked && !purchaseLocked)
     }
 }
 
