@@ -3,6 +3,10 @@ import SwiftUI
 struct ResultOverlayView: View {
     let result: GameResult
     let level: LevelDefinition
+    let earnedBadges: Set<RoadBadgeKind>
+    let newlyEarnedBadges: Set<RoadBadgeKind>
+    let collectedSouvenir: RooBallsSouvenirDefinition?
+    let souvenirCount: Int
     let onNext: (() -> Void)?
     let onRetry: () -> Void
     let onMap: () -> Void
@@ -22,10 +26,9 @@ struct ResultOverlayView: View {
 
                         metrics
 
-                        ScoreThresholdsView(
-                            twoStarScore: level.star2Threshold,
-                            threeStarScore: level.star3Threshold
-                        )
+                        badgeSummary
+
+                        souvenirSummary
 
                         Text(resultCopy)
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -63,7 +66,11 @@ struct ResultOverlayView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if result.isCleared {
-                StarRatingView(stars: result.stars, size: 27)
+                RoadBadgeStrip(
+                    earned: earnedBadges,
+                    newlyEarned: newlyEarnedBadges,
+                    showsLabels: true
+                )
             } else {
                 Text("\(result.goalCount)／\(level.goal)")
                     .font(.system(size: 22, weight: .heavy, design: .rounded))
@@ -88,7 +95,70 @@ struct ResultOverlayView: View {
                 value: "\(result.goalCount)／\(level.goal)"
             )
             ArcadeMetric(label: "最高連段", value: "×\(result.bestCombo)")
-            ArcadeMetric(label: "單鏢最高", value: result.bestThrow.formatted())
+            ArcadeMetric(
+                label: "接鏢率",
+                value: "\(Int((result.metrics.catchRate * 100).rounded()))%"
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var souvenirSummary: some View {
+        if let collectedSouvenir {
+            HStack(spacing: 13) {
+                RooBallsSouvenirView(
+                    definition: collectedSouvenir,
+                    isCollected: true,
+                    size: 54
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("正宗澳洲紀念品到手！")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.paper)
+
+                    Text(
+                        "\(collectedSouvenir.tag) 袋鼠蛋蛋・\(souvenirCount)／27"
+                    )
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                    .monospacedDigit()
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(13)
+            .background(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(BonzoViewTheme.amber.opacity(0.10))
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(BonzoViewTheme.amber.opacity(0.30), lineWidth: 1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var badgeSummary: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(
+                newlyEarnedBadges.isEmpty
+                    ? "道路徽章"
+                    : "新道路徽章 +\(newlyEarnedBadges.count)"
+            )
+            .font(.system(size: 14, weight: .black, design: .rounded))
+            .foregroundStyle(
+                newlyEarnedBadges.isEmpty
+                    ? BonzoViewTheme.mutedPaper
+                    : BonzoViewTheme.amber
+            )
+
+            RoadBadgeStrip(
+                earned: earnedBadges,
+                newlyEarned: newlyEarnedBadges,
+                showsLabels: true
+            )
         }
     }
 
@@ -100,13 +170,13 @@ struct ResultOverlayView: View {
                 : "分數沒少，只是時間很有意見。"
         }
 
-        switch result.stars {
+        switch newlyEarnedBadges.count {
         case 3:
-            return "三顆星。這次牠沒話說。"
-        case 2:
-            return "過了。還有一顆星在裝忙。"
+            return "三枚一次拿齊。公路管理處被迫蓋章。"
+        case 1...:
+            return "有新章。澳洲仍然很大。"
         default:
-            return "有過就算。荒野不查成績單。"
+            return "過了。徽章還有空位，路也還在。"
         }
     }
 

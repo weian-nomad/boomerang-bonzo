@@ -9,15 +9,30 @@ final class GameSessionController: ObservableObject, BonzoGameSceneDelegate {
     let scene: BonzoGameScene
     private let onFinish: (GameResult) -> Void
 
-    init(level: LevelDefinition, onFinish: @escaping (GameResult) -> Void) {
+    init(
+        level: LevelDefinition,
+        run: GameRunDefinition,
+        boomerangID: TourBoomerangID,
+        boomerangStats: TourBoomerangStats,
+        settings: GameSettings,
+        collectedSouvenirs: Set<RooBallsSouvenirID>,
+        roadBadgeCount: Int,
+        onFinish: @escaping (GameResult) -> Void
+    ) {
         hud = GameHUDSnapshot(
-            remaining: Int(level.duration),
-            goal: level.goal,
+            remaining: Int(run.duration ?? level.duration),
+            goal: BonzoGameScene.goal(for: level, run: run),
             hint: level.mechanic
         )
         scene = BonzoGameScene(
             size: CGSize(width: 390, height: 844),
-            level: level
+            level: level,
+            run: run,
+            boomerangID: boomerangID,
+            boomerangStats: boomerangStats,
+            settings: settings,
+            collectedSouvenirs: collectedSouvenirs,
+            roadBadgeCount: roadBadgeCount
         )
         self.onFinish = onFinish
         scene.gameDelegate = self
@@ -45,6 +60,12 @@ struct GameHostView: View {
 
     init(
         level: LevelDefinition,
+        run: GameRunDefinition,
+        boomerangID: TourBoomerangID,
+        boomerangStats: TourBoomerangStats,
+        settings: GameSettings,
+        collectedSouvenirs: Set<RooBallsSouvenirID>,
+        roadBadgeCount: Int,
         onFinish: @escaping (GameResult) -> Void,
         onExit: @escaping () -> Void
     ) {
@@ -53,6 +74,12 @@ struct GameHostView: View {
         _controller = StateObject(
             wrappedValue: GameSessionController(
                 level: level,
+                run: run,
+                boomerangID: boomerangID,
+                boomerangStats: boomerangStats,
+                settings: settings,
+                collectedSouvenirs: collectedSouvenirs,
+                roadBadgeCount: roadBadgeCount,
                 onFinish: onFinish
             )
         )
@@ -92,8 +119,38 @@ struct GameHostView: View {
                     }
                     .padding(.horizontal, 28)
 
-                HStack {
-                    Spacer()
+                HStack(spacing: 12) {
+                    Button {
+                        controller.scene.activateFrenzy()
+                    } label: {
+                        Label(
+                            controller.hud.frenzyActive
+                                ? "狂鏢中"
+                                : "狂鏢",
+                            systemImage: "tornado"
+                        )
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(
+                            controller.hud.frenzyReady
+                                ? BonzoViewTheme.ink
+                                : BonzoViewTheme.mutedPaper
+                        )
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 54)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(
+                                    controller.hud.frenzyReady
+                                        ? BonzoViewTheme.amber
+                                        : BonzoViewTheme.panel.opacity(0.78)
+                                )
+                        )
+                    }
+                    .disabled(!controller.hud.frenzyReady)
+                    .accessibilityHint("能量滿後手動啟動六秒狂鏢")
+
+                    Spacer(minLength: 0)
+
                     Button(action: onExit) {
                         Label("退出", systemImage: "map")
                             .labelStyle(.titleAndIcon)
@@ -268,14 +325,33 @@ struct GameHostView: View {
     }
 
     private var objective: some View {
-        VStack(spacing: 2) {
-            Text(level.kind == .superMuscle ? "剩餘自信" : "本關目標")
+        HStack(spacing: 10) {
+            VStack(spacing: 2) {
+                Text(
+                    level.archetype == .confidenceBoss
+                        ? "剩餘自信"
+                        : "本關目標"
+                )
                 .font(.system(size: 10, weight: .heavy, design: .rounded))
                 .foregroundStyle(BonzoViewTheme.mutedPaper)
-            Text(objectiveValue)
-                .font(.system(size: 15, weight: .black, design: .rounded))
-                .foregroundStyle(Color(bonzoHex: level.palette.accent))
-                .monospacedDigit()
+                Text(objectiveValue)
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(Color(bonzoHex: level.palette.accent))
+                    .monospacedDigit()
+            }
+
+            if controller.hud.souvenirFound {
+                Image(systemName: "key.horizontal.fill")
+                    .font(.system(size: 17, weight: .black))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                    .frame(width: 30, height: 30)
+                    .background(
+                        Circle()
+                            .fill(Color.black.opacity(0.22))
+                    )
+                    .accessibilityLabel("本關袋鼠蛋蛋開瓶器已收藏")
+                    .transition(.scale.combined(with: .opacity))
+            }
         }
         .padding(.horizontal, 18)
         .frame(minHeight: 50)
@@ -291,7 +367,7 @@ struct GameHostView: View {
     }
 
     private var objectiveValue: String {
-        if level.kind == .superMuscle {
+        if level.archetype == .confidenceBoss {
             return "\(max(0, controller.hud.goal - controller.hud.goalCount))／\(controller.hud.goal)"
         }
         return "\(controller.hud.goalCount)／\(controller.hud.goal)"

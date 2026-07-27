@@ -207,6 +207,66 @@ struct StarRatingView: View {
     }
 }
 
+struct RoadBadgeStrip: View {
+    let earned: Set<RoadBadgeKind>
+    var newlyEarned: Set<RoadBadgeKind> = []
+    var showsLabels = false
+
+    var body: some View {
+        HStack(spacing: showsLabels ? 8 : 6) {
+            badge(.completion, label: "完成", symbol: "flag.checkered")
+            badge(.technique, label: "技巧", symbol: "scope")
+            badge(.mastery, label: "大師", symbol: "crown.fill")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "道路徽章 \(earned.count) 枚，共 3 枚"
+        )
+    }
+
+    private func badge(
+        _ kind: RoadBadgeKind,
+        label: String,
+        symbol: String
+    ) -> some View {
+        let isEarned = earned.contains(kind)
+        let isNew = newlyEarned.contains(kind)
+
+        return HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+            if showsLabels {
+                Text(label)
+            }
+        }
+        .font(.system(size: showsLabels ? 12 : 14, weight: .black, design: .rounded))
+        .foregroundStyle(
+            isEarned
+                ? BonzoViewTheme.ink
+                : BonzoViewTheme.mutedPaper.opacity(0.48)
+        )
+        .padding(.horizontal, showsLabels ? 9 : 8)
+        .frame(minHeight: showsLabels ? 32 : 30)
+        .background(
+            Capsule()
+                .fill(
+                    isEarned
+                        ? (isNew ? Color.white : BonzoViewTheme.amber)
+                        : Color.white.opacity(0.06)
+                )
+        )
+        .overlay {
+            Capsule()
+                .stroke(
+                    isNew
+                        ? BonzoViewTheme.amber
+                        : Color.white.opacity(isEarned ? 0.2 : 0.08),
+                    lineWidth: isNew ? 2 : 1
+                )
+        }
+    }
+}
+
 struct ScoreThresholdsView: View {
     let twoStarScore: Int
     let threeStarScore: Int

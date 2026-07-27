@@ -1,12 +1,12 @@
 # App Store Metadata 草稿（繁體中文）
 
-這份文件是 `BoomerangBonzo` 1.0 候選版本的填寫草稿，不代表已上傳、
+這份文件是 `BoomerangBonzo` 1.1 候選版本的填寫草稿，不代表已上傳、
 送審或核准。送出前必須再和實際候選 build 核對。
 
 ## 基本資料
 
 - App 名稱：`鏢袋啦！`
-- 副標題：`一支迴力鏢，五種荒野麻煩`
+- 副標題：`澳洲巡迴迴力鏢動作冒險`
 - 主要分類：`遊戲`
 - 次要分類建議：`街機`、`休閒`
 - 隱私權政策：
@@ -16,47 +16,51 @@
 
 ## 宣傳文字
 
-袋鼠在看，迴力鏢已經飛出去了。五關、五種荒野同事、零種正經用途。
+一支鏢走完澳洲：54 個主關、18 個一鏢特技、45 種原生動物，以及一條完全不需要上網的公路。
 
 ## 關鍵字
 
-`迴力鏢,袋鼠,袋熊,矮袋鼠,單機,離線,街機,休閒,反應,卡通`
+`迴力鏢,澳洲,袋鼠,單機,離線,街機,動作,反應,卡通,收集`
 
 ## 完整描述
 
-一支迴力鏢，五種荒野麻煩。
+一支迴力鏢，走完澳洲一圈。
 
-拖曳瞄準，放手丟鏢。去程先找破綻，回程負責收工；鏢飛回來時再點一下，
-接得漂亮就能保住連段。累積能量後，還會出現六秒鐘很有氣勢、但沒有比較
-實用的沙塵暴。
+向後拖曳規劃出程，放手丟鏢。去程開路，回程第二次得分；鏢回到底部時，
+左右滑動 Bonzo 接住。命中分數先留在這一鏢，接住才正式入帳。漏接只會
+丟掉本鏢分數，不扣命，也不用重跑整關。
 
-五關依序遇上：
+九章、54 個主關從新南威爾斯一路走到 ACT。側風、霧、鐵皮反彈、移動甲板、
+水位、熱柱、雨拍與森林遮擋會反覆組合，不是把同一隻袋鼠換背景。
 
-- 最普通，也最有意見的一般袋鼠
-- 去程翻面、回程處理的袋熊
-- 草叢先抖、落點才出現的矮袋鼠
-- 正面只顧擺姿勢的肌肉袋鼠
-- 有五格自信與一條多餘腰帶的超級肌肉袋鼠
+45 種澳洲原生動物各有職責：穿競技護具的對手可以命中；沒有護具的保護
+動物必須避開；其他動物負責機關、提示或場景。另有 18 個一鏢特技、三分鐘
+Rodeo Run 與九名 Boss 連戰。
 
-完成關卡目標才會解鎖下一關；分數只負責一至三顆星，不負責人格評量。
+每關有完成、技巧、大師三枚道路徽章。27 個「袋鼠蛋蛋／Roo Balls」是從
+Roadhouse 紀念品架或競技背包取得的澳洲開瓶器收藏，不是從動物身體掉出的
+器官，也不是貨幣。三支迴力鏢都是章節解鎖的側向選擇，沒有升級、抽卡、
+體力、每日任務或內購。
 
-《鏢袋啦！》是原生 iPhone 單機遊戲，不需要帳號，也不需要網路。遊戲進度
-與最佳成績只存在這台裝置。沒有廣告、內購、藍牙或同 Wi‑Fi 多人連線，
-也不收集或傳送個人資料。
+《鏢袋啦！》是原生 iPhone 單機遊戲，不需要帳號，也不需要網路。遊戲進度、
+徽章、收藏、設定與最佳成績只存在這台裝置。沒有廣告、內購、藍牙或
+同 Wi‑Fi 多人連線，也不收集或傳送個人資料。
 
-所有角色都是玩具感卡通動物。命中時只會出現星星、轉圈與帽子飛走，
-沒有血腥或寫實傷害。
+所有可命中的角色都穿著競技護具。演出只有星星、轉圈、護具彈開與敬禮，
+沒有血、傷口、器官、哀號或寫實傷害。
 
-## 版本 1.0 新功能
+## 版本 1.1 新功能
 
-首發版本：五個單機關卡、五種卡通荒野角色、接鏢連段、沙塵暴模式與本機
-最佳成績。
+原生版升格為九章澳洲巡迴：54 個主關、18 個特技、Rodeo Run、Boss Rush、
+45 種動物職能、162 枚道路徽章、27 個開瓶器收藏、三支側向鏢，以及可調整
+震動、音量、動態效果、弱點對比與接鏢輔助的設定。
 
 ## TestFlight「測試內容」
 
-請依序測試五關的開局、操作、結算、重試與解鎖。特別留意拖曳瞄準、去回程
-命中、鏢返回底部時的接鏢、連段與沙塵暴，以及關閉 App 後重新開啟時的本機
-進度。也請測試鎖屏或切換 App 後返回遊戲，確認關卡計時不會吃掉背景時間。
+請先完整測試第一章六關：拖曳瞄準、去回程命中、底部左右滑動接鏢、保護
+無尾熊、三段紀念品收藏與 Boss。再抽測各章新模組、特技板、Rodeo Run、
+Boss Rush、三支迴力鏢與所有設定。請確認 v1.0 進度遷移、本機重開、鎖屏
+返回、無網路模式，以及漏接只丟本鏢分數。
 
 ## App Review Notes
 
@@ -64,22 +68,33 @@ This is a native, portrait-only, single-player iPhone game. It works fully
 offline and has no account, ads, in-app purchases, analytics, tracking, or data
 collection.
 
-To play, choose the first unlocked level, drag upward to aim, and release to
-throw. A throw can affect targets on both its outbound and return paths. Tap
-when the boomerang returns to the bottom catch zone to continue the combo.
+To play, choose the first unlocked level, drag to aim, and release to throw.
+A throw can score on both its outbound and return paths. While it returns,
+slide Bonzo horizontally within the bottom area to catch it. Hit points from
+that throw are banked only after a successful catch.
 
 Later levels unlock by completing the objective shown before each level. There
 is no hidden reviewer account or network-gated content. Progress and best
 scores are stored only on the device and are removed when the app is deleted.
 
-The kangaroos, wombats, and wallabies are fictional toy-like characters. Hits
-use stars, spins, and slapstick reactions; there is no blood, injury detail, or
-realistic animal harm.
+The campaign contains 45 Australian animal species in five gameplay roles.
+Only fictional competition characters wearing obvious protective sports gear
+can be hit. Unarmored wildlife is protected, scenery, a cue, or paired with a
+separate bell, buoy, basket, strap, or sign target. Reactions use stars, spins,
+detached sports gear, and respectful bows; there is no blood, injury detail,
+distress audio, death, or realistic animal harm.
 
-The app uses UserDefaults only for device-local campaign progress. Its privacy
-manifest declares the applicable required-reason API usage. Bluetooth, Local
-Network, camera, microphone, location, notifications, and background modes are
-not used.
+"Roo Balls" are non-consumable souvenir bottle openers. They are obtained from
+a Roadhouse souvenir rack or a waist-side competition satchel by opening the
+fastener on the outbound path, passing through the hanging souvenir on the
+return path, and catching the throw. They never come from an animal's body or
+groin. The joke is disclosed as crude humor; there is no sexual content or
+nudity.
+
+The app uses UserDefaults only for device-local campaign progress, road badges,
+collectibles, loadout, settings, and local mode records. Its privacy manifest
+declares the applicable required-reason API usage. Bluetooth, Local Network,
+camera, microphone, location, notifications, and background modes are not used.
 
 ## 截圖清單
 
@@ -89,7 +104,10 @@ not used.
 
 候選 build 凍結後再補：
 
-- 拖曳瞄準與飛行軌跡
-- 袋熊去程翻面、回程完成
-- 肌肉袋鼠或頭目關
-- 三星結算畫面
+- 直向澳洲巡迴地圖與章印
+- 拖曳瞄準、飛行軌跡與空間接鏢
+- 保護動物與獨立機關靶
+- 肌肉袋鼠頭目或雨林頭目
+- 道路徽章結算畫面
+
+首張截圖不使用「Roo Balls」大字、胯下構圖或收藏特寫。
