@@ -1,0 +1,242 @@
+import Combine
+import SpriteKit
+import SwiftUI
+
+@MainActor
+final class GameSessionController: ObservableObject, BonzoGameSceneDelegate {
+    @Published private(set) var hud: GameHUDSnapshot
+
+    let scene: BonzoGameScene
+    private let onFinish: (GameResult) -> Void
+
+    init(level: LevelDefinition, onFinish: @escaping (GameResult) -> Void) {
+        hud = GameHUDSnapshot(
+            remaining: Int(level.duration),
+            goal: level.goal,
+            hint: level.mechanic
+        )
+        scene = BonzoGameScene(
+            size: CGSize(width: 390, height: 844),
+            level: level
+        )
+        self.onFinish = onFinish
+        scene.gameDelegate = self
+    }
+
+    func gameScene(
+        _ scene: BonzoGameScene,
+        didUpdate snapshot: GameHUDSnapshot
+    ) {
+        hud = snapshot
+    }
+
+    func gameScene(_ scene: BonzoGameScene, didFinish result: GameResult) {
+        onFinish(result)
+    }
+}
+
+struct GameHostView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var controller: GameSessionController
+
+    private let level: LevelDefinition
+    private let onExit: () -> Void
+
+    init(
+        level: LevelDefinition,
+        onFinish: @escaping (GameResult) -> Void,
+        onExit: @escaping () -> Void
+    ) {
+        self.level = level
+        self.onExit = onExit
+        _controller = StateObject(
+            wrappedValue: GameSessionController(
+                level: level,
+                onFinish: onFinish
+            )
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            SpriteView(
+                scene: controller.scene,
+                options: [.ignoresSiblingOrder]
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 10) {
+                hud
+                    .padding(.horizontal, 14)
+
+                objective
+
+                Spacer(minLength: 0)
+
+                Text(controller.hud.hint)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.78)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(BonzoViewTheme.panel.opacity(0.72))
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 28)
+
+                HStack {
+                    Spacer()
+                    Button(action: onExit) {
+                        Label("退出", systemImage: "map")
+                            .labelStyle(.titleAndIcon)
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .foregroundStyle(BonzoViewTheme.paper)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(BonzoViewTheme.panel.opacity(0.78))
+                            )
+                    }
+                    .accessibilityHint("結束這次嘗試並回到關卡地圖")
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+        }
+        .preferredColorScheme(.dark)
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .onChange(of: scenePhase) { _, newPhase in
+            controller.scene.isPaused = newPhase != .active
+        }
+        .onDisappear {
+            controller.scene.isPaused = true
+        }
+    }
+
+    private var hud: some View {
+        HStack(alignment: .top, spacing: 12) {
+            metric(
+                label: "分數",
+                value: controller.hud.score.formatted(),
+                isTrailing: false,
+                showsFever: false
+            )
+
+            ZStack {
+                Circle()
+                    .fill(
+                        controller.hud.isUrgent
+                            ? Color(red: 0.61, green: 0.22, blue: 0.19)
+                            : BonzoViewTheme.panel.opacity(0.74)
+                    )
+                Circle()
+                    .stroke(
+                        controller.hud.isUrgent
+                            ? BonzoViewTheme.amber.opacity(0.88)
+                            : Color.white.opacity(0.2),
+                        lineWidth: 1
+                    )
+                Text(controller.hud.remaining.formatted())
+                    .font(.system(size: 20, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                    .monospacedDigit()
+            }
+            .frame(width: 58, height: 58)
+            .accessibilityLabel("剩下 \(controller.hud.remaining) 秒")
+
+            metric(
+                label: "手感",
+                value: "×\(controller.hud.comboMultiplier.formatted(.number.precision(.fractionLength(0...2))))",
+                isTrailing: true,
+                showsFever: true
+            )
+        }
+    }
+
+    private func metric(
+        label: String,
+        value: String,
+        isTrailing: Bool,
+        showsFever: Bool
+    ) -> some View {
+        VStack(alignment: isTrailing ? .trailing : .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .foregroundStyle(BonzoViewTheme.mutedPaper)
+            Text(value)
+                .font(.system(size: 22, weight: .black, design: .rounded))
+                .foregroundStyle(BonzoViewTheme.paper)
+                .monospacedDigit()
+                .minimumScaleFactor(0.72)
+                .lineLimit(1)
+
+            if showsFever {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.black.opacity(0.24))
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        BonzoViewTheme.amber,
+                                        Color(red: 1, green: 0.88, blue: 0.54),
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(
+                                width: proxy.size.width
+                                    * min(1, max(0, controller.hud.fever / 100))
+                            )
+                    }
+                }
+                .frame(height: 4)
+            } else {
+                Color.clear.frame(height: 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: isTrailing ? .trailing : .leading)
+    }
+
+    private var objective: some View {
+        VStack(spacing: 2) {
+            Text(level.kind == .superMuscle ? "剩餘自信" : "本關目標")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .foregroundStyle(BonzoViewTheme.mutedPaper)
+            Text(objectiveValue)
+                .font(.system(size: 15, weight: .black, design: .rounded))
+                .foregroundStyle(Color(bonzoHex: level.palette.accent))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 50)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(BonzoViewTheme.panel.opacity(0.74))
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.white.opacity(0.16), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var objectiveValue: String {
+        if level.kind == .superMuscle {
+            return "\(max(0, controller.hud.goal - controller.hud.goalCount))／\(controller.hud.goal)"
+        }
+        return "\(controller.hud.goalCount)／\(controller.hud.goal)"
+    }
+}

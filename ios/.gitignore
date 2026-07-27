@@ -1,0 +1,14 @@
+# XcodeGen output
+BoomerangBonzo.xcodeproj/
+
+# Local build and test output
+DerivedData/
+build/
+*.xcresult
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Per-user Xcode state
+xcuserdata/
+*.xcuserstate

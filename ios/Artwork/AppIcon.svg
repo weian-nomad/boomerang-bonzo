@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#29243f"/>
+      <stop offset=".56" stop-color="#c55843"/>
+      <stop offset="1" stop-color="#e89a54"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="34" stdDeviation="26" flood-color="#211625" flood-opacity=".42"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <circle cx="760" cy="264" r="154" fill="#ffe1a0" opacity=".94"/>
+  <path d="M0 650C180 530 303 696 492 585c182-107 324 26 532-98v537H0Z" fill="#55343f"/>
+  <path d="M0 740c209-83 354 50 527-30 177-82 312 57 497-34v348H0Z" fill="#352936"/>
+  <g filter="url(#shadow)">
+    <path d="M178 338 512 618 846 338" fill="none" stroke="#54302f" stroke-linecap="round" stroke-linejoin="round" stroke-width="190"/>
+    <path d="M178 338 512 618 846 338" fill="none" stroke="#efa44e" stroke-linecap="round" stroke-linejoin="round" stroke-width="132"/>
+    <path d="M190 305 512 570 834 305" fill="none" stroke="#ffe3a0" stroke-linecap="round" stroke-linejoin="round" stroke-width="28" opacity=".92"/>
+  </g>
+  <g fill="#ffd36e">
+    <path d="m512 705 18 39 43 5-32 29 9 42-38-21-38 21 9-42-32-29 43-5Z"/>
+    <circle cx="418" cy="750" r="13"/>
+    <circle cx="606" cy="750" r="13"/>
+  </g>
+</svg>

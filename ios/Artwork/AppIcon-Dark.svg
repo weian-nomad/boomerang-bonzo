@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="night" cx=".73" cy=".2" r=".85">
+      <stop offset="0" stop-color="#67404e"/>
+      <stop offset=".48" stop-color="#25223a"/>
+      <stop offset="1" stop-color="#11131f"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="22" stdDeviation="30" flood-color="#f2a64d" flood-opacity=".32"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#night)"/>
+  <circle cx="760" cy="264" r="145" fill="#ffd478" opacity=".78"/>
+  <path d="M0 682c214-119 342 62 515-42 188-113 325 31 509-89v473H0Z" fill="#1d1b2b"/>
+  <g filter="url(#glow)">
+    <path d="M178 338 512 618 846 338" fill="none" stroke="#3d292c" stroke-linecap="round" stroke-linejoin="round" stroke-width="190"/>
+    <path d="M178 338 512 618 846 338" fill="none" stroke="#e99a45" stroke-linecap="round" stroke-linejoin="round" stroke-width="132"/>
+    <path d="M190 305 512 570 834 305" fill="none" stroke="#fff0ba" stroke-linecap="round" stroke-linejoin="round" stroke-width="28"/>
+  </g>
+  <path d="m512 705 18 39 43 5-32 29 9 42-38-21-38 21 9-42-32-29 43-5Z" fill="#ffd36e"/>
+</svg>
