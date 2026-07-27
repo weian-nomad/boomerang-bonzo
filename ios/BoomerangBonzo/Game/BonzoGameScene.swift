@@ -29,11 +29,6 @@ final class BonzoGameScene: SKScene {
         case catching
     }
 
-    private enum Pass: String {
-        case outbound
-        case returning
-    }
-
     private let level: LevelDefinition
     private let worldNode = SKNode()
     private let sceneryNode = SKNode()
@@ -311,6 +306,14 @@ final class BonzoGameScene: SKScene {
         publishHUD(force: true)
     }
 
+    func setGameplayPaused(_ paused: Bool) {
+        guard isPaused != paused else { return }
+        if !paused {
+            lastUpdateTime = 0
+        }
+        isPaused = paused
+    }
+
     private func spawnInitialCritters() {
         if level.kind == .superMuscle {
             spawnCritter(kind: .kangaroo, x: 0.27, y: 0.42)
@@ -433,7 +436,7 @@ final class BonzoGameScene: SKScene {
             let progress = min(1, max(0, (clock - flightStarted) / flightDuration))
             boomerang.position = boomerangPosition(progress: progress)
             boomerang.zRotation += CGFloat(delta * 18)
-            let pass: Pass = progress <= 0.5 ? .outbound : .returning
+            let pass: BoomerangPass = progress <= 0.5 ? .outbound : .returning
             collideBoomerang(from: previous, to: boomerang.position, pass: pass)
             if progress >= 1 {
                 mode = .catching
@@ -489,7 +492,11 @@ final class BonzoGameScene: SKScene {
         )
     }
 
-    private func collideBoomerang(from start: CGPoint, to end: CGPoint, pass: Pass) {
+    private func collideBoomerang(
+        from start: CGPoint,
+        to end: CGPoint,
+        pass: BoomerangPass
+    ) {
         for critter in critters where !critter.isResolved {
             guard critter.kind != .wallaby || critter.behavior == .landing else { continue }
             let key = "\(critter.critterID):\(pass.rawValue)"
@@ -502,7 +509,7 @@ final class BonzoGameScene: SKScene {
         }
     }
 
-    private func handleHit(_ critter: CritterNode, pass: Pass) {
+    private func handleHit(_ critter: CritterNode, pass: BoomerangPass) {
         let wasEffective: Bool
 
         switch critter.kind {
@@ -523,7 +530,11 @@ final class BonzoGameScene: SKScene {
             }
         case .muscle:
             if pass == .outbound, !critter.isPrimed {
-                partialHit(critter, label: "自信裂一角")
+                if critter.behavior == .flex {
+                    primeMuscleWeakBack(critter)
+                } else {
+                    partialHit(critter, label: "笑場露餡")
+                }
                 wasEffective = true
             } else if pass == .returning, critter.isPrimed, critter.primedThrow == throwID {
                 resolve(critter, pass: pass)
@@ -546,26 +557,32 @@ final class BonzoGameScene: SKScene {
         impact(critter.kind == .superMuscle ? .heavy : .medium)
     }
 
+    private func primeMuscleWeakBack(_ critter: CritterNode) {
+        registerScoringTarget(critter)
+        critter.isPrimed = true
+        critter.primedThrow = throwID
+        meaningfulHits += 1
+        critter.showPrimed()
+        floatLabel(
+            "正面擋住，背後空了",
+            at: critter.position,
+            color: "#FFE39A"
+        )
+    }
+
     private func partialHit(_ critter: CritterNode, label: String) {
         registerScoringTarget(critter)
         critter.hitPoints = max(1, critter.hitPoints - 1)
         critter.isPrimed = true
         critter.primedThrow = throwID
         meaningfulHits += 1
-        let points = GameScoring.hitPoints(
-            basePoints: GameScoring.partialHitPoints,
-            pass: .outbound,
-            combo: combo,
-            isFever: isFeverActive,
-            targetsHit: throwHitCount,
-            isPartial: true
-        )
+        let points = GameScoring.partialPoints(combo: combo)
         score += points
         critter.showPrimed()
         floatLabel("\(label) +\(points)", at: critter.position, color: "#FFE39A")
     }
 
-    private func resolve(_ critter: CritterNode, pass: Pass) {
+    private func resolve(_ critter: CritterNode, pass: BoomerangPass) {
         registerScoringTarget(critter)
         critter.isResolved = true
         meaningfulHits += 1
@@ -577,21 +594,12 @@ final class BonzoGameScene: SKScene {
             }
         }
 
-        let completionBase: Int
-        switch critter.kind {
-        case .wombat, .wallaby:
-            completionBase = 400
-        case .muscle:
-            completionBase = 800
-        default:
-            completionBase = 100
-        }
-        let points = GameScoring.hitPoints(
-            basePoints: completionBase,
-            pass: pass == .returning ? .returning : .outbound,
+        let points = GameScoring.completionPoints(
+            kind: critter.kind,
+            pass: pass,
             combo: combo,
             isFever: isFeverActive,
-            targetsHit: throwHitCount
+            distinctTargetsHit: throwHitCount
         )
         score += points
         floatLabel(
@@ -602,7 +610,10 @@ final class BonzoGameScene: SKScene {
         critter.resolveAnimation()
     }
 
-    private func handleBossHit(_ boss: CritterNode, pass: Pass) -> Bool {
+    private func handleBossHit(
+        _ boss: CritterNode,
+        pass: BoomerangPass
+    ) -> Bool {
         if boss.hitPoints >= 4 {
             if pass == .outbound {
                 registerScoringTarget(boss)
@@ -657,12 +668,13 @@ final class BonzoGameScene: SKScene {
         boss.isPrimed = false
         boss.primedThrow = 0
         goalCount = min(level.goal, goalCount + 1)
-        score += Int((1500 * comboMultiplier * (isFeverActive ? 1.5 : 1)).rounded())
+        score += GameScoring.bossPoints(
+            combo: combo,
+            isFever: isFeverActive
+        )
         meaningfulHits += 1
         boss.updateConfidence()
-        burst(at: boss.position, large: true)
         floatLabel(label, at: CGPoint(x: boss.position.x, y: boss.position.y + 115), color: "#FFE08A")
-        impact(.heavy)
         if boss.hitPoints <= 0 {
             boss.isResolved = true
             boss.resolveAnimation()
@@ -734,6 +746,7 @@ final class BonzoGameScene: SKScene {
            bossCatchPending {
             bossCatchPending = false
             damageBoss(boss, label: perfect ? "完美接回敬" : "接住了")
+            burst(at: boss.position, large: true)
         } else if let boss = critters.first(where: { $0.kind == .superMuscle && !$0.isResolved }),
                   boss.hitPoints == 1,
                   !goldenCatch {
@@ -1087,7 +1100,12 @@ private final class CritterNode: SKNode {
                 behaviorStarted = clock
             }
         }
-        position.y = baseY + sin(clock * 2.5 + Double(critterID)) * 4 * abs(yScale)
+        if kind == .wombat, isPrimed {
+            position.y = baseY
+        } else {
+            position.y = baseY
+                + sin(clock * 2.5 + Double(critterID)) * 4 * abs(yScale)
+        }
     }
 
     func showPrimed() {
@@ -1103,11 +1121,32 @@ private final class CritterNode: SKNode {
             .fadeAlpha(to: 1, duration: 0.28)
         ])))
         primedRing = ring
+        if kind == .wombat {
+            body.run(
+                .rotate(
+                    toAngle: .pi,
+                    duration: 0.16,
+                    shortestUnitArc: true
+                ),
+                withKey: "primedPose"
+            )
+        }
     }
 
     func clearPrimed() {
         primedRing?.removeFromParent()
         primedRing = nil
+        if kind == .wombat {
+            body.removeAction(forKey: "primedPose")
+            body.run(
+                .rotate(
+                    toAngle: 0,
+                    duration: 0.12,
+                    shortestUnitArc: true
+                ),
+                withKey: "primedPose"
+            )
+        }
     }
 
     func updateConfidence() {

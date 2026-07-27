@@ -38,6 +38,7 @@ final class GameSessionController: ObservableObject, BonzoGameSceneDelegate {
 struct GameHostView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var controller: GameSessionController
+    @State private var requiresResume = false
 
     private let level: LevelDefinition
     private let onExit: () -> Void
@@ -111,15 +112,71 @@ struct GameHostView: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 8)
+
+            if requiresResume {
+                resumeOverlay
+            }
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
+        .onAppear {
+            let startsInterrupted = scenePhase != .active
+            requiresResume = startsInterrupted
+            controller.scene.setGameplayPaused(startsInterrupted)
+        }
         .onChange(of: scenePhase) { _, newPhase in
-            controller.scene.isPaused = newPhase != .active
+            if newPhase == .active {
+                controller.scene.setGameplayPaused(requiresResume)
+            } else {
+                requiresResume = true
+                controller.scene.setGameplayPaused(true)
+            }
         }
         .onDisappear {
-            controller.scene.isPaused = true
+            controller.scene.setGameplayPaused(true)
+        }
+    }
+
+    private var resumeOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.66)
+                .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                Text("荒野先暫停")
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.paper)
+
+                Text("時間與動物都停住了。準備好再繼續丟。")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.mutedPaper)
+                    .multilineTextAlignment(.center)
+
+                Button("繼續丟") {
+                    requiresResume = false
+                    controller.scene.setGameplayPaused(false)
+                }
+                .font(.system(size: 18, weight: .black, design: .rounded))
+                .foregroundStyle(BonzoViewTheme.ink)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(BonzoViewTheme.amber)
+                )
+                .accessibilityHint("繼續目前關卡")
+            }
+            .padding(24)
+            .frame(maxWidth: 330)
+            .background(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(BonzoViewTheme.panel)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+            }
+            .padding(24)
         }
     }
 

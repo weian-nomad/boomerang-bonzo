@@ -132,6 +132,16 @@ private struct PrivacyPolicyView: View {
                         title: "需要聯絡",
                         body: "支援信箱：weian@nomadsustaintech.com"
                     )
+
+                    Link(
+                        "查看完整隱私權政策",
+                        destination: URL(
+                            string: "https://github.com/weian-nomad/boomerang-bonzo/blob/main/PRIVACY.md"
+                        )!
+                    )
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .foregroundStyle(BonzoViewTheme.amber)
+                    .accessibilityHint("在瀏覽器開啟公開隱私權政策")
                 }
                 .padding(22)
             }

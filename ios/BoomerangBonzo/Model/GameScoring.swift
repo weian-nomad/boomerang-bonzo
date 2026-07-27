@@ -32,6 +32,9 @@ enum GameScoring {
     static let partialHitPoints = 25
     static let multiTargetBonus = 40
     static let feverMultiplier = 1.5
+    static let catchBasePoints = 35
+    static let perfectCatchBasePoints = 70
+    static let bossConfidencePoints = 1_500
 
     static func comboTier(for combo: Int) -> ComboTier {
         switch max(0, combo) {
@@ -42,20 +45,43 @@ enum GameScoring {
         }
     }
 
-    static func hitPoints(
-        basePoints: Int,
+    static func completionBasePoints(for kind: CritterKind) -> Int {
+        switch kind {
+        case .wombat, .wallaby: 400
+        case .muscle: 800
+        case .superMuscle: bossConfidencePoints
+        case .kangaroo: 100
+        }
+    }
+
+    static func completionPoints(
+        kind: CritterKind,
         pass: BoomerangPass,
         combo: Int,
         isFever: Bool,
-        targetsHit: Int = 1,
-        isPartial: Bool = false
+        distinctTargetsHit: Int
     ) -> Int {
-        let base = isPartial ? partialHitPoints : max(0, basePoints)
+        let base = Double(completionBasePoints(for: kind)) * pass.multiplier
+        let additionalTargets = max(0, distinctTargetsHit - 1)
+        let multi = Double(additionalTargets * multiTargetBonus)
         let comboMultiplier = comboTier(for: combo).multiplier
         let fever = isFever ? feverMultiplier : 1
-        let multiplied = Double(base) * pass.multiplier * comboMultiplier * fever
-        let extraTargets = max(0, targetsHit - 1)
-        return Int(multiplied.rounded()) + extraTargets * multiTargetBonus
+        return Int(((base + multi) * comboMultiplier * fever).rounded())
+    }
+
+    static func partialPoints(combo: Int) -> Int {
+        Int((
+            Double(partialHitPoints) * comboTier(for: combo).multiplier
+        ).rounded())
+    }
+
+    static func bossPoints(combo: Int, isFever: Bool) -> Int {
+        let fever = isFever ? feverMultiplier : 1
+        return Int((
+            Double(bossConfidencePoints)
+                * comboTier(for: combo).multiplier
+                * fever
+        ).rounded())
     }
 
     static func catchPoints(
@@ -64,7 +90,7 @@ enum GameScoring {
         isPerfect: Bool
     ) -> Int {
         guard didHitDuringThrow else { return 0 }
-        let base = isPerfect ? 160 : 80
+        let base = isPerfect ? perfectCatchBasePoints : catchBasePoints
         return Int((Double(base) * comboTier(for: combo).multiplier).rounded())
     }
 }
