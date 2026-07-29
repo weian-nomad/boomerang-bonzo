@@ -440,7 +440,7 @@ struct BonzoRootView: View {
         )
         .task {
             if fullTourStore.displayPrice == nil {
-                await fullTourStore.retryLoadingProduct()
+                await fullTourStore.ensureProductLoaded()
             }
         }
     }

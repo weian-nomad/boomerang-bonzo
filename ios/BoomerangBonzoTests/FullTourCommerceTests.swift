@@ -264,8 +264,186 @@ final class FullTourCommerceTests: XCTestCase {
             FullTourPurchaseIssue.mapped(from: .restore),
             .restoreFailed
         )
+        XCTAssertFalse(FullTourPurchaseIssue.networkUnavailable.message.isEmpty)
+        XCTAssertFalse(FullTourPurchaseIssue.purchaseNotAllowed.message.isEmpty)
+        XCTAssertFalse(
+            FullTourPurchaseIssue.storefrontUnavailable.message.isEmpty
+        )
         XCTAssertFalse(FullTourPurchaseIssue.purchaseFailed.message.isEmpty)
         XCTAssertFalse(FullTourPurchaseIssue.restoreFailed.message.isEmpty)
+    }
+
+    func testStoreKitFailureClassifierMapsTypedErrorsAndFallbacks() {
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: StoreKitError.userCancelled
+            ),
+            .cancelled
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: StoreKitError.networkError(
+                    URLError(.notConnectedToInternet)
+                )
+            ),
+            .issue(.networkUnavailable)
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: StoreKitError.notAvailableInStorefront
+            ),
+            .issue(.storefrontUnavailable)
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: Product.PurchaseError.productUnavailable
+            ),
+            .issue(.productUnavailable)
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: Product.PurchaseError.purchaseNotAllowed
+            ),
+            .issue(.purchaseNotAllowed)
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .restore,
+                error: StoreKitError.systemError(
+                    URLError(.timedOut)
+                )
+            ),
+            .issue(.networkUnavailable)
+        )
+        XCTAssertEqual(
+            FullTourStoreFailureClassifier.classify(
+                operation: .purchase,
+                error: NSError(
+                    domain: "example.store.error",
+                    code: 42
+                )
+            ),
+            .issue(.purchaseFailed)
+        )
+    }
+
+    @MainActor
+    func testPurchaseMapsSimulatedPurchaseNotAllowed() async throws {
+        let session = try await makeStoreKitSession()
+        let cache = makeTestCache()
+        defer {
+            session.clearTransactions()
+            try? cache.remove()
+        }
+        let store = FullTourPurchaseStore(
+            cache: cache,
+            startsAutomatically: false
+        )
+        await store.retryLoadingProduct()
+        XCTAssertNotNil(store.product)
+
+        try await session.setSimulatedError(
+            SKTestFailures.Purchase.purchase(.purchaseNotAllowed),
+            forAPI: StoreKitPurchaseAPI()
+        )
+        await store.purchase()
+        try await clearSimulatedPurchaseError(session)
+
+        XCTAssertEqual(store.phase, .failed(.purchaseNotAllowed))
+        XCTAssertEqual(store.lastIssue, .purchaseNotAllowed)
+        XCTAssertFalse(store.isFullTourUnlocked)
+    }
+
+    @MainActor
+    func testSuccessfulProductRetryClearsPreviousLoadFailure() async throws {
+        let session = try await makeStoreKitSession()
+        let cache = makeTestCache()
+        defer {
+            session.clearTransactions()
+            try? cache.remove()
+        }
+        let store = FullTourPurchaseStore(
+            cache: cache,
+            startsAutomatically: false
+        )
+
+        try await session.setSimulatedError(
+            SKTestFailures.LoadProducts.generic(
+                .networkError(URLError(.notConnectedToInternet))
+            ),
+            forAPI: StoreKitLoadProductsAPI()
+        )
+        await store.retryLoadingProduct()
+
+        XCTAssertEqual(store.phase, .failed(.networkUnavailable))
+        XCTAssertEqual(store.lastIssue, .networkUnavailable)
+        XCTAssertNil(store.product)
+
+        try await clearSimulatedLoadProductsError(session)
+        await store.retryLoadingProduct()
+
+        XCTAssertEqual(store.phase, .ready)
+        XCTAssertNil(store.lastIssue)
+        XCTAssertNotNil(store.product)
+    }
+
+    @MainActor
+    func testThrownUserCancellationDoesNotShowFailure() async throws {
+        let session = try await makeStoreKitSession()
+        let cache = makeTestCache()
+        defer {
+            session.clearTransactions()
+            try? cache.remove()
+        }
+        let store = FullTourPurchaseStore(
+            cache: cache,
+            startsAutomatically: false
+        )
+        await store.retryLoadingProduct()
+        XCTAssertNotNil(store.product)
+
+        try await session.setSimulatedError(
+            SKTestFailures.Purchase.generic(.userCancelled),
+            forAPI: StoreKitPurchaseAPI()
+        )
+        await store.purchase()
+        try await clearSimulatedPurchaseError(session)
+
+        XCTAssertEqual(store.phase, .cancelled)
+        XCTAssertNil(store.lastIssue)
+        XCTAssertFalse(store.isFullTourUnlocked)
+    }
+
+    @MainActor
+    func testRestoreMapsSimulatedNetworkFailure() async throws {
+        let session = try await makeStoreKitSession()
+        let cache = makeTestCache()
+        defer {
+            session.clearTransactions()
+            try? cache.remove()
+        }
+        let store = FullTourPurchaseStore(
+            cache: cache,
+            startsAutomatically: false
+        )
+
+        try await session.setSimulatedError(
+            SKTestFailures.AppStoreSync.generic(
+                .networkError(URLError(.notConnectedToInternet))
+            ),
+            forAPI: StoreKitAppStoreSyncAPI()
+        )
+        await store.restorePurchases()
+        try await clearSimulatedSyncError(session)
+
+        XCTAssertEqual(store.phase, .failed(.networkUnavailable))
+        XCTAssertEqual(store.lastIssue, .networkUnavailable)
+        XCTAssertFalse(store.isFullTourUnlocked)
     }
 
     @MainActor
@@ -285,5 +463,56 @@ final class FullTourCommerceTests: XCTestCase {
         XCTAssertEqual(product.type, .nonConsumable)
         XCTAssertGreaterThan(product.price, 0)
         XCTAssertFalse(product.displayPrice.isEmpty)
+    }
+
+    @MainActor
+    private func makeStoreKitSession() async throws -> SKTestSession {
+        let session = try SKTestSession(
+            configurationFileNamed: "Configuration"
+        )
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+        try await clearSimulatedLoadProductsError(session)
+        try await clearSimulatedPurchaseError(session)
+        try await clearSimulatedSyncError(session)
+        return session
+    }
+
+    private func makeTestCache() -> KeychainFullTourEntitlementCache {
+        KeychainFullTourEntitlementCache(
+            service: "FullTourCommerceTests-\(UUID().uuidString)",
+            account: "full-tour"
+        )
+    }
+
+    @MainActor
+    private func clearSimulatedPurchaseError(
+        _ session: SKTestSession
+    ) async throws {
+        try await session.setSimulatedError(
+            Optional<SKTestFailures.Purchase>.none,
+            forAPI: StoreKitPurchaseAPI()
+        )
+    }
+
+    @MainActor
+    private func clearSimulatedLoadProductsError(
+        _ session: SKTestSession
+    ) async throws {
+        try await session.setSimulatedError(
+            Optional<SKTestFailures.LoadProducts>.none,
+            forAPI: StoreKitLoadProductsAPI()
+        )
+    }
+
+    @MainActor
+    private func clearSimulatedSyncError(
+        _ session: SKTestSession
+    ) async throws {
+        try await session.setSimulatedError(
+            Optional<SKTestFailures.AppStoreSync>.none,
+            forAPI: StoreKitAppStoreSyncAPI()
+        )
     }
 }

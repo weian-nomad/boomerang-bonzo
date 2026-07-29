@@ -66,6 +66,11 @@ final class FullTourPurchaseStore: ObservableObject {
     }
 
     func retryLoadingProduct() async {
+        lastIssue = nil
+        await loadProduct()
+    }
+
+    func ensureProductLoaded() async {
         await loadProduct()
     }
 
@@ -86,6 +91,12 @@ final class FullTourPurchaseStore: ObservableObject {
             switch result {
             case let .success(verification):
                 guard case let .verified(transaction) = verification else {
+                    if case let .unverified(_, error) = verification {
+                        FullTourStoreFailureLogger.recordVerificationFailure(
+                            operation: .purchase,
+                            error: error
+                        )
+                    }
                     fail(with: .verificationFailed)
                     return
                 }
@@ -112,8 +123,9 @@ final class FullTourPurchaseStore: ObservableObject {
                 fail(with: .purchaseFailed)
             }
         } catch {
-            fail(
-                with: FullTourPurchaseIssue.mapped(from: .purchase)
+            handleStoreFailure(
+                error,
+                operation: .purchase
             )
         }
     }
@@ -131,8 +143,9 @@ final class FullTourPurchaseStore: ObservableObject {
                 fail(with: .nothingToRestore)
             }
         } catch {
-            fail(
-                with: FullTourPurchaseIssue.mapped(from: .restore)
+            handleStoreFailure(
+                error,
+                operation: .restore
             )
         }
     }
@@ -167,8 +180,9 @@ final class FullTourPurchaseStore: ObservableObject {
                 phase = .ready
             }
         } catch {
-            fail(
-                with: FullTourPurchaseIssue.mapped(from: .loadProduct)
+            handleStoreFailure(
+                error,
+                operation: .loadProduct
             )
         }
     }
@@ -318,5 +332,28 @@ final class FullTourPurchaseStore: ObservableObject {
     private func fail(with issue: FullTourPurchaseIssue) {
         lastIssue = issue
         phase = .failed(issue)
+    }
+
+    private func handleStoreFailure(
+        _ error: any Error,
+        operation: FullTourPurchaseOperation
+    ) {
+        let disposition = FullTourStoreFailureClassifier.classify(
+            operation: operation,
+            error: error
+        )
+        FullTourStoreFailureLogger.record(
+            operation: operation,
+            error: error,
+            disposition: disposition
+        )
+
+        switch disposition {
+        case .cancelled:
+            lastIssue = nil
+            phase = .cancelled
+        case let .issue(issue):
+            fail(with: issue)
+        }
     }
 }

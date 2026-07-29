@@ -176,6 +176,9 @@ enum FullTourPurchaseOperation: Equatable, Sendable {
 
 enum FullTourPurchaseIssue: Error, Equatable, Sendable {
     case productUnavailable
+    case networkUnavailable
+    case purchaseNotAllowed
+    case storefrontUnavailable
     case verificationFailed
     case purchaseFailed
     case restoreFailed
@@ -198,13 +201,19 @@ enum FullTourPurchaseIssue: Error, Equatable, Sendable {
     var message: String {
         switch self {
         case .productUnavailable:
-            "目前無法連上 App Store。已解鎖內容不受影響，連線後再試。"
+            "完整巡迴目前無法購買。可先繼續玩前 12 關，稍後再試。"
+        case .networkUnavailable:
+            "目前連不上 App Store。確認網路後再試；現有進度不受影響。"
+        case .purchaseNotAllowed:
+            "這台 iPhone 目前不允許 App 內購買。請檢查「螢幕使用時間」的購買限制後再試。"
+        case .storefrontUnavailable:
+            "完整巡迴目前未在這個 App Store 地區販售。可先繼續玩前 12 關。"
         case .verificationFailed:
             "App Store 無法驗證這筆交易。未驗證前不會解鎖內容。"
         case .purchaseFailed:
-            "購買沒有完成。請確認網路後再試；未完成的交易不會解鎖。"
+            "購買沒有完成。請稍後再試；未完成的交易不會解鎖。"
         case .restoreFailed:
-            "目前無法恢復購買。請確認網路後再試一次。"
+            "目前無法恢復購買。請稍後再試；現有進度不受影響。"
         case .nothingToRestore:
             "這個 Apple 帳號目前沒有可恢復的完整巡迴購買。"
         case .offlineCacheUnavailable:
