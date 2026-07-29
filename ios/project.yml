@@ -31,10 +31,11 @@ targets:
         INFOPLIST_FILE: BoomerangBonzo/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "6"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_EMIT_LOC_STRINGS: YES
+        EXCLUDED_SOURCE_FILE_NAMES: Configuration.storekit
 
   BoomerangBonzoTests:
     type: bundle.unit-test
@@ -43,8 +44,11 @@ targets:
     sources:
       - path: BoomerangBonzoTests
         optional: true
+      - path: Configuration.storekit
+        buildPhase: resources
     dependencies:
       - target: BoomerangBonzo
+      - sdk: StoreKitTest.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nomadsustaintech.BoomerangBonzoTests
@@ -53,6 +57,24 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/BoomerangBonzo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BoomerangBonzo"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  BoomerangBonzoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: BoomerangBonzoUITests
+      - path: Configuration.storekit
+        buildPhase: resources
+    dependencies:
+      - target: BoomerangBonzo
+      - sdk: StoreKitTest.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nomadsustaintech.BoomerangBonzoUITests
+        PRODUCT_NAME: BoomerangBonzoUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BoomerangBonzo
+
 schemes:
   BoomerangBonzo:
     build:
@@ -60,7 +82,13 @@ schemes:
         BoomerangBonzo: all
         BoomerangBonzoTests:
           - test
+        BoomerangBonzoUITests:
+          - test
+    run:
+      config: Debug
+      storeKitConfiguration: Configuration.storekit
     test:
       gatherCoverageData: true
       targets:
         - BoomerangBonzoTests
+        - BoomerangBonzoUITests

@@ -207,6 +207,66 @@ struct StarRatingView: View {
     }
 }
 
+struct RoadBadgeStrip: View {
+    let earned: Set<RoadBadgeKind>
+    var newlyEarned: Set<RoadBadgeKind> = []
+    var showsLabels = false
+
+    var body: some View {
+        HStack(spacing: showsLabels ? 8 : 6) {
+            badge(.completion, label: "完成", symbol: "flag.checkered")
+            badge(.technique, label: "技巧", symbol: "scope")
+            badge(.mastery, label: "大師", symbol: "crown.fill")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "道路徽章 \(earned.count) 枚，共 3 枚"
+        )
+    }
+
+    private func badge(
+        _ kind: RoadBadgeKind,
+        label: String,
+        symbol: String
+    ) -> some View {
+        let isEarned = earned.contains(kind)
+        let isNew = newlyEarned.contains(kind)
+
+        return HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+            if showsLabels {
+                Text(label)
+            }
+        }
+        .font(.system(size: showsLabels ? 12 : 14, weight: .black, design: .rounded))
+        .foregroundStyle(
+            isEarned
+                ? BonzoViewTheme.ink
+                : BonzoViewTheme.mutedPaper.opacity(0.48)
+        )
+        .padding(.horizontal, showsLabels ? 9 : 8)
+        .frame(minHeight: showsLabels ? 32 : 30)
+        .background(
+            Capsule()
+                .fill(
+                    isEarned
+                        ? (isNew ? Color.white : BonzoViewTheme.amber)
+                        : Color.white.opacity(0.06)
+                )
+        )
+        .overlay {
+            Capsule()
+                .stroke(
+                    isNew
+                        ? BonzoViewTheme.amber
+                        : Color.white.opacity(isEarned ? 0.2 : 0.08),
+                    lineWidth: isNew ? 2 : 1
+                )
+        }
+    }
+}
+
 struct ScoreThresholdsView: View {
     let twoStarScore: Int
     let threeStarScore: Int
@@ -240,10 +300,11 @@ struct ScoreThresholdsView: View {
 
 struct ArcadePrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .heavy, design: .rounded))
+            .font(.system(.headline, design: .rounded, weight: .heavy))
             .foregroundStyle(BonzoViewTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.horizontal, 20)
@@ -265,16 +326,23 @@ struct ArcadePrimaryButtonStyle: ButtonStyle {
                 radius: configuration.isPressed ? 2 : 9,
                 y: configuration.isPressed ? 1 : 6
             )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .scaleEffect(
+                reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1)
+            )
             .opacity(isEnabled ? 1 : 0.45)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: configuration.isPressed
+            )
     }
 }
 
 struct ArcadeSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .font(.system(.headline, design: .rounded, weight: .bold))
             .foregroundStyle(BonzoViewTheme.paper)
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.horizontal, 20)
@@ -286,8 +354,67 @@ struct ArcadeSecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Color.white.opacity(0.18), lineWidth: 1)
             }
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(
+                reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1)
+            )
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: configuration.isPressed
+            )
+    }
+}
+
+/// Plain page header for secondary screens — a bare title row instead of a
+/// dedicated glass panel, so panels stay reserved for actual content.
+struct ArcadePageHeader: View {
+    let title: String
+    var subtitle: String?
+    var subtitleColor: Color = BonzoViewTheme.mutedPaper
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(.title2, design: .rounded, weight: .black))
+                .foregroundStyle(BonzoViewTheme.paper)
+                .tracking(-0.6)
+                .accessibilityAddTraits(.isHeader)
+
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .foregroundStyle(subtitleColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+    }
+}
+
+struct ArcadeCompactSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.subheadline, design: .rounded, weight: .bold))
+            .foregroundStyle(BonzoViewTheme.paper)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.14 : 0.08))
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(Color.white.opacity(0.14), lineWidth: 1)
+            }
+            .scaleEffect(
+                reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1)
+            )
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: configuration.isPressed
+            )
     }
 }
 
@@ -298,11 +425,11 @@ struct ArcadeMetric: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(.caption, design: .rounded, weight: .bold))
                 .foregroundStyle(BonzoViewTheme.mutedPaper)
                 .textCase(.uppercase)
             Text(value)
-                .font(.system(size: 21, weight: .heavy, design: .rounded))
+                .font(.system(.title3, design: .rounded, weight: .heavy))
                 .foregroundStyle(BonzoViewTheme.paper)
                 .monospacedDigit()
                 .minimumScaleFactor(0.72)

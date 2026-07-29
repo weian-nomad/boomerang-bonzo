@@ -1,0 +1,40 @@
+{
+  "identifier" : "2DFB2592-6203-4ECD-A3D5-9C6263F03D78",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "7.99",
+      "familyShareable" : true,
+      "internalID" : "8B2FAA58-84E9-4222-A748-4C5D97DA48D0",
+      "localizations" : [
+        {
+          "description" : "Unlock Chapters 3–9, gear, tricks and modes.",
+          "displayName" : "Full Australia Tour",
+          "locale" : "en_AU"
+        },
+        {
+          "description" : "一次購買，永久解鎖第 3–9 章、進階迴力鏢、特技關與所有終局模式。",
+          "displayName" : "完整澳洲巡迴",
+          "locale" : "zh_Hant"
+        }
+      ],
+      "productID" : "com.nomadsustaintech.boomerangbonzo.fulltour",
+      "referenceName" : "Full Australia Tour Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_AU",
+    "_storefront" : "AUS"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
