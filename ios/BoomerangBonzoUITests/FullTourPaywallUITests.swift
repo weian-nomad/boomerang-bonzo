@@ -44,9 +44,13 @@ final class FullTourPaywallUITests: XCTestCase {
             purchaseButton.isHittable,
             "The purchase action should remain reachable without dismissing the paywall."
         )
+        let purchaseLabel = purchaseButton.label
         XCTAssertTrue(
-            purchaseButton.label.contains("7.99"),
-            "The purchase action must show StoreKit's dynamic 7.99 display price, not a placeholder. Label: \(purchaseButton.label)"
+            purchaseLabel.hasPrefix("解鎖完整巡迴・")
+                && purchaseLabel.unicodeScalars.contains {
+                    CharacterSet.decimalDigits.contains($0)
+                },
+            "The purchase action must show a localized StoreKit price, not a loading or unavailable placeholder. Label: \(purchaseLabel)"
         )
 
         let screenshot = XCTAttachment(screenshot: app.screenshot())

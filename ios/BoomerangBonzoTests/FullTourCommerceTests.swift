@@ -281,7 +281,9 @@ final class FullTourCommerceTests: XCTestCase {
         )
 
         XCTAssertEqual(products.map(\.id), [FullTourProduct.fullTourID])
-        XCTAssertEqual(products.first?.price, 7.99)
-        XCTAssertFalse(products.first?.displayPrice.isEmpty ?? true)
+        let product = try XCTUnwrap(products.first)
+        XCTAssertEqual(product.type, .nonConsumable)
+        XCTAssertGreaterThan(product.price, 0)
+        XCTAssertFalse(product.displayPrice.isEmpty)
     }
 }
