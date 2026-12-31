@@ -126,16 +126,9 @@ struct FullTourPaywallView: View {
     private var paywallContent: some View {
         ScrollView {
             VStack(spacing: 18) {
-                routeTicket
-
                 SunsetGlassPanel {
                     VStack(alignment: .leading, spacing: 20) {
                         titleBlock
-
-                        Divider()
-                            .overlay(Color.white.opacity(0.14))
-
-                        featureList
 
                         statusMessage
 
@@ -147,8 +140,15 @@ struct FullTourPaywallView: View {
                             .frame(maxWidth: .infinity)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+
+                        Divider()
+                            .overlay(Color.white.opacity(0.14))
+
+                        featureList
                     }
                 }
+
+                routeTicket
             }
             .padding(.horizontal, 18)
             .padding(.top, 22)
