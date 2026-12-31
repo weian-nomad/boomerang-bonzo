@@ -36,4 +36,6 @@ jobs:
           xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           # Simulator-only ad-hoc identity; no Apple distribution certificates or profiles.
-          xcodebuild test -project BoomerangBonzo.xcodeproj -scheme BoomerangBonzo -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:BoomerangBonzoUITests/FullTourPaywallUITests -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
+          xcodebuild test -project BoomerangBonzo.xcodeproj -scheme BoomerangBonzo -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:BoomerangBonzoUITests/FullTourPaywallUITests -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee /tmp/bonzo-ui-test.log
+          grep -F "testFullTourPaywallShowsStoreKitPrice]' passed" /tmp/bonzo-ui-test.log
+          grep -E 'Executed 1 tests?, with 0 failures' /tmp/bonzo-ui-test.log
