@@ -41,7 +41,10 @@ final class GameHUDUITests: XCTestCase {
             start.isHittable,
             "The start action must be visible without scrolling."
         )
-        attachScreenshot(named: "Level Briefing — Fixed CTA", from: app)
+        let guide = app.descendants(matching: .any)["first-throw-guide"]
+        XCTAssertTrue(guide.exists, "First-time players get the three-step guide before playing.")
+        XCTAssertTrue(app.staticTexts["第一鏢：三個手勢就會玩"].exists)
+        attachScreenshot(named: "Level Briefing — First Throw Guide and Fixed CTA", from: app)
         start.tap()
 
         let pause = app.buttons["game-pause-button"]

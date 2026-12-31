@@ -22,6 +22,9 @@ struct LevelBriefingView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         titleBlock
+                        if level.id == 1 && !record.isCompleted {
+                            firstThrowGuide
+                        }
                         essentials
                         challengeDetails
                     }
@@ -57,6 +60,52 @@ struct LevelBriefingView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 4)
+    }
+
+
+    private var firstThrowGuide: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("第一鏢：三個手勢就會玩")
+                .font(.system(.headline, design: .rounded, weight: .black))
+                .foregroundStyle(BonzoViewTheme.paper)
+                .accessibilityAddTraits(.isHeader)
+
+            guideStep(symbol: "hand.draw.fill", title: "往上拖曳", detail: "看見瞄準線，把鏢拉向競技靶。")
+            guideStep(symbol: "arrow.up.right.circle.fill", title: "放手出鏢", detail: "讓回力鏢穿過靶，不必一直按著。")
+            guideStep(symbol: "arrow.left.and.right", title: "左右接回", detail: "在畫面下方滑動，接回你的鏢。")
+
+            Text("第一關命中三個固定競技靶並接回。先玩，再慢慢拿滿徽章。")
+                .font(.system(.caption, design: .rounded, weight: .semibold))
+                .foregroundStyle(BonzoViewTheme.paper.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(BonzoViewTheme.panel.opacity(0.82)))
+        .overlay { RoundedRectangle(cornerRadius: 20).stroke(BonzoViewTheme.amber.opacity(0.5), lineWidth: 1) }
+        .accessibilityIdentifier("first-throw-guide")
+    }
+
+    private func guideStep(symbol: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(.title3, weight: .heavy))
+                .foregroundStyle(BonzoViewTheme.ink)
+                .frame(width: 44, height: 44)
+                .background(RoundedRectangle(cornerRadius: 12).fill(BonzoViewTheme.amber))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(.subheadline, design: .rounded, weight: .heavy))
+                    .foregroundStyle(BonzoViewTheme.paper)
+                Text(detail)
+                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                    .foregroundStyle(BonzoViewTheme.paper.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var essentials: some View {
