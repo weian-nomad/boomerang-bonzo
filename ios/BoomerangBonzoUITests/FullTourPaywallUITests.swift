@@ -36,13 +36,11 @@ final class FullTourPaywallUITests: XCTestCase {
             "The StoreKit-backed purchase action should load."
         )
 
-        for _ in 0..<5 where !purchaseButton.isHittable {
-            app.swipeUp()
-        }
-
+        // Revenue regression: a first-time visitor must be able to see and
+        // activate the real purchase CTA without scrolling past eight features.
         XCTAssertTrue(
             purchaseButton.isHittable,
-            "The purchase action should remain reachable without dismissing the paywall."
+            "The localized purchase action should be visible immediately, with no swipe."
         )
         let purchaseLabel = purchaseButton.label
         XCTAssertTrue(
