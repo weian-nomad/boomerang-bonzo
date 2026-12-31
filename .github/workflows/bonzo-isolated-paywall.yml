@@ -31,5 +31,9 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import sys,json; ds=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime,devices in sorted(ds.items(),reverse=True) if "iOS" in runtime for d in devices if d.get("isAvailable") and d["name"].startswith("iPhone")))')"
-          xcodebuild test -project BoomerangBonzo.xcodeproj -scheme BoomerangBonzo -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:BoomerangBonzoUITests/FullTourPaywallUITests -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 CODE_SIGNING_ALLOWED=NO
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import sys,json; ds=json.load(sys.stdin)["devices"]; order=sorted(ds.items(),key=lambda x:("iOS-27-1" in x[0],x[0]),reverse=True); print(next(d["udid"] for runtime,devices in order if "iOS" in runtime for d in devices if d.get("isAvailable") and d["name"].startswith("iPhone")))')"
+          echo "Selected simulator: $DEVICE"
+          xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          # Simulator-only ad-hoc identity; no Apple distribution certificates or profiles.
+          xcodebuild test -project BoomerangBonzo.xcodeproj -scheme BoomerangBonzo -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:BoomerangBonzoUITests/FullTourPaywallUITests -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
